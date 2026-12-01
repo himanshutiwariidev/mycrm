@@ -1,4 +1,6 @@
 const Meeting = require("../models/Meeting");
+const ClientVisit = require("../models/ClientVisit");
+const CallLog = require("../models/CallLog");
 
 exports.createMeeting = async (req, res) => {
   try {
@@ -63,6 +65,14 @@ exports.deleteMeeting = async (req, res) => {
     const meeting = await Meeting.findByIdAndDelete(req.params.id);
     if (!meeting) {
       return res.status(404).json({ message: "Meeting not found" });
+    }
+    // A client meeting may be linked from a visit (check-in proof) or the
+    // telecaller's call log: keep those records, just drop the dead link.
+    if (meeting.kind === "client") {
+      await Promise.all([
+        ClientVisit.updateMany({ meeting: meeting._id }, { $unset: { meeting: 1 } }),
+        CallLog.updateMany({ meeting: meeting._id }, { $unset: { meeting: 1 } }),
+      ]);
     }
     return res.json({ message: "Meeting deleted successfully" });
   } catch (error) {

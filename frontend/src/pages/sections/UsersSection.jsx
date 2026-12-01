@@ -368,7 +368,7 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
                         <RotateCw size={14} strokeWidth={2} />
                       </button>
                     </div>
-                    {/* Drawn in code (utils/idCardBackSvg.js) — no image file. */}
+                    {/* Drawn in code (utils/idCardBackSvg.js); brand logos embedded from idCardBrandLogos.js. */}
                     <div className="cm-id-back-img" role="img" aria-label="Bharat BizMart ID card back" dangerouslySetInnerHTML={{ __html: idCardBackSvg(user) }} />
                   </div>
                 </div>

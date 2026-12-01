@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { CalendarCheck, CalendarClock, ClipboardCheck, RefreshCw, Users, UserCheck, UserPlus, CalendarPlus, Navigation } from "lucide-react";
+import { CalendarCheck, CalendarClock, ClipboardCheck, RefreshCw, Users, UserCheck, UserPlus, CalendarPlus, Navigation, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import API from "../../services/api";
+import { ConfirmModal } from "./shared";
 import { useNavigate } from "react-router-dom";
 import { getAdminClientMeetings, getSalesPeople } from "../../services/telecallingApi";
 import { MEETING_STATUS } from "../../config/telecalling";
@@ -38,6 +41,21 @@ export function ClientMeetingsPanel({ startUnassigned = false, visitsBase }) {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(null);
   const [assigning, setAssigning] = useState(null);
+  // Only the super admin may delete a client meeting.
+  const canDelete = localStorage.getItem("role") === "admin";
+  const [deleting, setDeleting] = useState(null);
+
+  const confirmDelete = async () => {
+    const m = deleting;
+    setDeleting(null);
+    try {
+      await API.delete(`/meetings/${m._id}`);
+      toast.success("Meeting deleted");
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Couldn't delete the meeting");
+    }
+  };
 
   useEffect(() => {
     getSalesPeople().then(({ data: res }) => setSalesPeople(res.salesPeople || [])).catch(() => setSalesPeople([]));
@@ -117,8 +135,9 @@ export function ClientMeetingsPanel({ startUnassigned = false, visitsBase }) {
               key={m._id}
               meeting={m}
               show={{ salesPerson: true, bookedBy: true }}
-              actions={m.status === "scheduled" && (
+              actions={(m.status === "scheduled" || canDelete) && (
                 <>
+                  {m.status === "scheduled" && (<>
                   {visitsBase && m.salesPerson?._id === me && m.mode === "in-person" && m.clientId && (!m.visit || m.visit.status === "in-progress") && (
                     <Btn size="sm" variant="success" Icon={Navigation} onClick={() => navigate(visitPathFor(m, visitsBase))} data-start-visit>{m.visit ? "Open visit" : "Start visit"}</Btn>
                   )}
@@ -126,6 +145,8 @@ export function ClientMeetingsPanel({ startUnassigned = false, visitsBase }) {
                     ? <Btn size="sm" variant="secondary" Icon={UserCheck} onClick={() => setAssigning(m)}>Reassign</Btn>
                     : <Btn size="sm" variant="primary" Icon={UserCheck} onClick={() => setAssigning(m)} data-assign-btn>Assign sales person</Btn>}
                   {m.salesPerson && <Btn size="sm" variant="secondary" Icon={ClipboardCheck} onClick={() => setUpdating(m)}>Update</Btn>}
+                  </>)}
+                  {canDelete && <Btn size="sm" variant="secondary" Icon={Trash2} onClick={() => setDeleting(m)} style={{ color: "#dc2626" }} data-delete-meeting>Delete</Btn>}
                 </>
               )}
             />
@@ -133,6 +154,14 @@ export function ClientMeetingsPanel({ startUnassigned = false, visitsBase }) {
         )}
       </SectionCard>
 
+      {deleting && (
+        <ConfirmModal
+          title="Delete meeting"
+          message={`Delete the meeting "${deleting.title || deleting.clientName || "this meeting"}"? This can't be undone. A visit check-in made for it stays in Client Visits.`}
+          onConfirm={confirmDelete}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       {updating && <MeetingUpdateModal meeting={updating} onClose={() => setUpdating(null)} onUpdated={() => { setUpdating(null); load(); }} />}
       {adding && (
         <AddMeetingModal

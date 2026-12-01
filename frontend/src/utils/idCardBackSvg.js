@@ -1,7 +1,8 @@
 // Back side of the employee ID card — the BharatBizMart side of the company's
-// digital card, drawn entirely in SVG (no image files): navy header with the
+// digital card, drawn in SVG: navy header with the
 // logo and the dotted world map with India in orange (shapes traced from the
-// card, see idCardBackShapes.js), contact details, "Our Brands", websites and
+// card, see idCardBackShapes.js), contact details, "Our Brands" (the real
+// logos, embedded — see idCardBrandLogos.js), websites and
 // the LinkedIn QR code.
 //
 // One SVG string serves both the on-screen card (inline) and the downloaded
@@ -18,6 +19,7 @@ const INK = "#0b1f3f";
 const FONT = "Montserrat, Poppins, 'Segoe UI', Arial, sans-serif";
 
 import { INDIA_PATH, MAP_DOTS_PATH, MAP_PINS, NAVY_EDGE, BAND_EDGE } from "./idCardBackShapes.js";
+import { BRAND_LOGOS } from "./idCardBrandLogos.js";
 
 // LinkedIn profile on the card: https://www.linkedin.com/in/sunny-rathor/
 const QR_ROWS = [
@@ -92,34 +94,20 @@ function qrCode(x, y, size) {
   return `<path d="${d}" fill="#111"/>`;
 }
 
-// "Our Brands" — the five brand wordmarks, as styled text.
+// "Our Brands" — the four brand logos (the original artwork, embedded), in one
+// row centred on y, each scaled to the same height and evenly spaced.
 function brands(y) {
-  return `
-  <g font-family="Georgia, 'Times New Roman', serif" font-weight="700">
-    <text x="7" y="${y}" font-size="6.6" fill="#111" textLength="47" lengthAdjust="spacingAndGlyphs">THE TIMES OF</text>
-    <text x="7" y="${y + 13}" font-size="14" fill="#d71920" textLength="47" lengthAdjust="spacingAndGlyphs">MSME</text>
-
-    <text x="60" y="${y}" font-size="8.6" fill="${ORANGE}" textLength="41" lengthAdjust="spacingAndGlyphs">THE K12</text>
-    <rect x="66" y="${y + 2}" width="29" height="10" fill="#fff" stroke="${ORANGE}" stroke-width="0.6"/>
-    <text x="68" y="${y + 10.2}" font-size="8.6" fill="${ORANGE}" textLength="25" lengthAdjust="spacingAndGlyphs">TIMES</text>
-    <text x="60" y="${y + 16}" font-family="${FONT}" font-weight="600" font-size="2.4" fill="${ORANGE}" textLength="41" lengthAdjust="spacingAndGlyphs">CONNECTING THE K12 COMMUNITY</text>
-  </g>
-  <g font-family="${FONT}" font-weight="800">
-    <g transform="translate(110,${y - 6.5}) rotate(-10)"><rect width="22" height="5.5" fill="#222"/><path d="M2,0l3,5.5M8,0l3,5.5M14,0l3,5.5" stroke="#fff" stroke-width="1.2"/></g>
-    <text x="108" y="${y + 9}" font-size="14" font-style="italic" fill="#e11d2a" stroke="#7f1d1d" stroke-width="0.4" textLength="30" lengthAdjust="spacingAndGlyphs">GNF</text>
-    <text x="108" y="${y + 15.5}" font-size="4.4" fill="#e11d2a" textLength="30" lengthAdjust="spacingAndGlyphs">GEN NEXT FILMS</text>
-
-    <rect x="145" y="${y - 3}" width="58" height="12" fill="#f7d417"/>
-    <text x="147" y="${y + 6.2}" font-size="7.4" fill="#111" textLength="29" lengthAdjust="spacingAndGlyphs">MY FILMY</text>
-    <rect x="177.5" y="${y - 1.5}" width="24" height="9" fill="#111"/>
-    <text x="179" y="${y + 5.8}" font-size="7" fill="#f7d417" textLength="21" lengthAdjust="spacingAndGlyphs">STORY</text>
-  </g>
-  <g font-family="${FONT}">
-    <g transform="translate(220,${y - 10})" fill="#d4a017"><circle cx="6" cy="3" r="3"/><circle cx="13" cy="3" r="3"/><rect x="3" y="5.5" width="14" height="7" rx="1.2"/><path d="M17,7.5l5,-2.5v8l-5,-2.5z"/><path d="M8,12.5l-3,5M12,12.5l3,5" stroke="#d4a017" stroke-width="1.2"/></g>
-    <text x="210" y="${y + 10}" font-size="6.4" font-weight="800" font-style="italic" fill="#c99a14" textLength="58" lengthAdjust="spacingAndGlyphs">The Film Framers</text>
-    <path d="M210,${y + 13}H218M260,${y + 13}H268" stroke="#c99a14" stroke-width="0.5"/>
-    <text x="220" y="${y + 14.4}" font-size="3.8" font-style="italic" fill="#c99a14" textLength="38" lengthAdjust="spacingAndGlyphs">Weaving Stories</text>
-  </g>`;
+  const H_LOGO = 24;
+  const left = 10;
+  const right = W - 10;
+  const sized = BRAND_LOGOS.map((l) => { const dh = l.height || H_LOGO; return { ...l, dh, dw: r1((l.w / l.h) * dh) }; });
+  const gap = (right - left - sized.reduce((s, l) => s + l.dw, 0)) / (sized.length - 1);
+  let x = left;
+  return sized.map((l) => {
+    const img = `<image x="${r1(x)}" y="${r1(y - l.dh / 2)}" width="${l.dw}" height="${l.dh}" preserveAspectRatio="xMidYMid meet" href="${l.href}"/>`;
+    x += l.dw + gap;
+    return img;
+  }).join("\n    ");
 }
 
 const xml = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -179,7 +167,7 @@ export function idCardBackSvg(user = {}) {
     <path d="M4,262H${W - 4}" stroke="${ORANGE}" stroke-width="0.9"/>
     <rect x="${W / 2 - 34}" y="254.5" width="68" height="15" rx="7.5" fill="${NAVY}"/>
     <text x="${W / 2}" y="265.1" text-anchor="middle" font-size="9.4" font-weight="700" fill="#fff" textLength="52" lengthAdjust="spacingAndGlyphs">Our Brands</text>
-    ${brands(285)}
+    ${brands(285.5)}
 
     <!-- 3. The company: calling + WhatsApp number, email, address -->
     <path d="M16,304H${W - 16}" stroke="#e5e7eb" stroke-width="0.8"/>
