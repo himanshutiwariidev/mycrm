@@ -240,11 +240,20 @@ const ClientForm = ({ client, onSuccess, onCancel }) => {
 
     let isMounted = true;
     getUsersByRole("sales")
-      .then((res) => {
+      .then(async (res) => {
         if (!isMounted) return;
         // A super admin can also handle a client personally — offer them as
         // the sales person too. Such clients are hidden from the sales manager.
-        const team = res.data || [];
+        let team = res.data || [];
+        // The sales manager sells too: they can be a client's sales person
+        // (counts toward their own target). The super admin sees them listed.
+        if (userRole === "salesmanager" && userId && !team.some((u) => u._id === userId)) {
+          team = [{ _id: userId, name: `${userName || "Me"} (me — sales manager)` }, ...team];
+        }
+        if (userRole === "admin") {
+          const managers = await getUsersByRole("salesmanager").then((r) => r.data || []).catch(() => []);
+          team = [...team, ...managers.filter((m) => !team.some((u) => u._id === m._id)).map((m) => ({ ...m, name: `${m.name} (Sales Manager)` }))];
+        }
         const users = userRole === "admin" && userId && !team.some((u) => u._id === userId)
           ? [{ _id: userId, name: `${userName || "Me"} (me — super admin)` }, ...team]
           : team;

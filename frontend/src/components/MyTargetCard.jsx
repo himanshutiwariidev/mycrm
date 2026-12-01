@@ -6,8 +6,8 @@ import { addMonths, currentMonthKey, monthLabel } from "../utils/taskPeriods";
 const fmtINR = (v) => `₹${Math.round(v || 0).toLocaleString("en-IN")}`;
 
 /**
- * The sales person's / telecaller's own monthly target (set by the sales
- * manager) and how far they've got — on their dashboard.
+ * The sales person's / sales manager's / telecaller's own monthly target
+ * (set by the sales manager or super admin) and how far they've got — on their dashboard.
  */
 export default function MyTargetCard() {
   const [period, setPeriod] = useState(currentMonthKey());
@@ -72,7 +72,13 @@ export default function MyTargetCard() {
               </div>
             </div>
           )}
-          {!target && <div style={{ marginTop: 10, fontSize: 12, color: "#94a3b8" }}>Your sales manager hasn&apos;t set a target for this month.</div>}
+          {!target && (
+            <div style={{ marginTop: 10, fontSize: 12, color: "#94a3b8" }}>
+              {data.user?.role === "salesmanager"
+                ? "No target set for this month yet — set yours in Targets."
+                : "Your sales manager hasn't set a target for this month."}
+            </div>
+          )}
         </>
       )}
     </div>

@@ -7,6 +7,7 @@ const PERSON_COLORS = ["#f7931e", "#2563eb", "#16a34a", "#7c3aed", "#db2777", "#
 import { T } from "./shared";
 import { fmtINR, Card, Segmented, Empty, th, td, linkBtn } from "./salesUi";
 import SalesOverviewSection from "./SalesOverviewSection";
+import MyTargetCard from "../../components/MyTargetCard";
 import "../telecaller/telecaller.css";
 
 const PERIODS = [
@@ -102,6 +103,9 @@ export default function SalesTeamSection({ onOpenMeetings }) {
             loading={loading}
             onOpenMeetings={onOpenMeetings}
           />
+
+          {/* The sales manager sells too — their own monthly target. */}
+          {localStorage.getItem("role") === "salesmanager" && <MyTargetCard />}
 
           <Card
             Icon={Users} iconColor={T.brand} iconBg={T.brandLight}

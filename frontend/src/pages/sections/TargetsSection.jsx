@@ -87,6 +87,7 @@ export default function TargetsSection() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const myId = localStorage.getItem("userId");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -113,7 +114,7 @@ export default function TargetsSection() {
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 6 }}>
         <div>
           <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: 22, fontWeight: 700, color: T.textPrimary, margin: 0 }}>Targets</h1>
-          <p style={{ fontSize: 13, color: T.textSecondary, margin: "4px 0 0" }}>Set monthly targets — sales for the sales team, meetings for telecallers.</p>
+          <p style={{ fontSize: 13, color: T.textSecondary, margin: "4px 0 0" }}>Set monthly targets — sales for the sales team (sales manager included), meetings for telecallers.</p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button type="button" style={linkBtn} onClick={() => setPeriod((p) => addMonths(p, -1))} aria-label="Previous month"><ChevronLeft size={14} /></button>
@@ -173,7 +174,12 @@ export default function TargetsSection() {
                     {data.sales.map((r) => (
                       <tr key={r.user._id}>
                         <td style={td()}>
-                          <div style={{ fontWeight: 600, color: T.textPrimary }}>{r.user.name}{!r.user.isActive && <span style={{ marginLeft: 6, fontSize: 11, color: T.textMuted }}>(inactive)</span>}</div>
+                          <div style={{ fontWeight: 600, color: T.textPrimary }}>
+                            {r.user.name}
+                            {r.user._id === myId && <span style={{ marginLeft: 6, fontSize: 11, color: T.textMuted }}>(you)</span>}
+                            {r.user.role === "salesmanager" && <span data-sm-tag style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 700, color: "#2563eb", background: "#e8efff", borderRadius: 99, padding: "2px 7px" }}>Sales Manager</span>}
+                            {!r.user.isActive && <span style={{ marginLeft: 6, fontSize: 11, color: T.textMuted }}>(inactive)</span>}
+                          </div>
                           {r.target?.setByName && <div style={{ fontSize: 11.5, color: T.textMuted }}>set by {r.target.setByName}</div>}
                         </td>
                         <td style={td()}><TargetInput key={`${period}-${r.target?.value ?? ""}`} row={r} kind="sales" period={period} onSaved={load} /></td>

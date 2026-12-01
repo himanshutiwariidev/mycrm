@@ -6,6 +6,8 @@ const Contract = require("../models/Contract");
 const Meeting = require("../models/Meeting");
 const { collectedOf, round2 } = require("../utils/paymentTaxes");
 
+// Who can carry a ₹ sales target: sales people and the sales manager (who sells too).
+const SALES_TARGET_ROLES = ["sales", "salesmanager"];
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const rangeOf = (period) => {
@@ -13,12 +15,6 @@ const rangeOf = (period) => {
   return { from: new Date(y, m - 1, 1), to: new Date(y, m, 0, 23, 59, 59, 999) };
 };
 
-/**
- * GET /api/targets?period=YYYY-MM (sales manager, super admin)
- * Every sales person with their sales target and what they achieved in the
- * month (contract value booked, money collected), and every telecaller with
- * their meetings target and the client meetings they booked.
- */
 /**
  * Targets and achievement for the given people in a month: sales people
  * (₹ booked, ₹ collected) and telecallers (client meetings booked).
@@ -56,7 +52,7 @@ async function buildRows(period, salesUsers, telecallers) {
   const shape = (t) => (t ? { value: t.value, setByName: t.setByName, updatedAt: t.updatedAt } : null);
   return {
     sales: salesUsers.map((u) => ({
-      user: { _id: u._id, name: u.name, email: u.email, isActive: u.isActive !== false },
+      user: { _id: u._id, name: u.name, email: u.email, role: u.role, isActive: u.isActive !== false },
       target: shape(targetOf(u._id, "sales")),
       booked: round2(booked.get(String(u._id)) || 0),
       collected: round2(collected.get(String(u._id)) || 0),
@@ -75,7 +71,9 @@ exports.listTargets = async (req, res) => {
   try {
     const period = PERIOD_RE.test(req.query.period || "") ? req.query.period : thisMonth();
     const [salesUsers, telecallers] = await Promise.all([
-      User.find({ role: "sales" }).select("name email isActive").sort({ name: 1 }).lean(),
+      // Sales managers sell too — they get a ₹ target like the sales people (listed first).
+      User.find({ role: { $in: SALES_TARGET_ROLES } }).select("name email role isActive").lean()
+        .then((rows) => rows.sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === "salesmanager" ? -1 : 1))),
       User.find({ role: "telecaller" }).select("name email isActive").sort({ name: 1 }).lean(),
     ]);
     return res.json({ period, ...(await buildRows(period, salesUsers, telecallers)) });
@@ -86,7 +84,7 @@ exports.listTargets = async (req, res) => {
 };
 
 /**
- * GET /api/targets/mine?period=YYYY-MM (sales person, telecaller) — your own
+ * GET /api/targets/mine?period=YYYY-MM (sales person, sales manager, telecaller) — your own
  * target for the month and how far you've got.
  */
 exports.myTarget = async (req, res) => {
@@ -94,9 +92,10 @@ exports.myTarget = async (req, res) => {
     const period = PERIOD_RE.test(req.query.period || "") ? req.query.period : thisMonth();
     const me = await User.findById(req.user.id).select("name email isActive role").lean();
     if (!me) return res.status(404).json({ message: "User not found" });
-    const rows = await buildRows(period, me.role === "sales" ? [me] : [], me.role === "telecaller" ? [me] : []);
+    const sells = SALES_TARGET_ROLES.includes(me.role);
+    const rows = await buildRows(period, sells ? [me] : [], me.role === "telecaller" ? [me] : []);
     const row = rows.sales[0] || rows.telecallers[0];
-    return res.json({ period, kind: me.role === "sales" ? "sales" : "meetings", ...row });
+    return res.json({ period, kind: sells ? "sales" : "meetings", ...row });
   } catch (error) {
     console.error("Error loading own target:", error);
     return res.status(500).json({ message: "Failed to load your target" });
@@ -114,8 +113,8 @@ exports.setTarget = async (req, res) => {
     if (!["sales", "meetings"].includes(kind)) return res.status(400).json({ message: "Unknown target type" });
     if (!PERIOD_RE.test(period || "")) return res.status(400).json({ message: "Choose the month" });
     const user = await User.findById(userId).select("role name").lean();
-    const wantRole = kind === "sales" ? "sales" : "telecaller";
-    if (!user || user.role !== wantRole) {
+    const allowed = kind === "sales" ? SALES_TARGET_ROLES : ["telecaller"];
+    if (!user || !allowed.includes(user.role)) {
       return res.status(400).json({ message: kind === "sales" ? "Sales targets are for sales people" : "Meeting targets are for telecallers" });
     }
     const raw = req.body.value;
