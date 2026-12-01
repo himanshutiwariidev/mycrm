@@ -75,6 +75,7 @@ exports.getSalesDashboard = async (req, res) => {
     const today = startOfDay(now);
 
     const clients = await Client.find(scope.filter).select("_id status").lean();
+    const clientStatus = clients.reduce((acc, c) => { acc[c.status || "open"] = (acc[c.status || "open"] || 0) + 1; return acc; }, {});
     const clientIds = clients.map((c) => c._id);
 
     const contracts = await Contract.find({ clientId: { $in: clientIds } })
@@ -202,7 +203,22 @@ exports.getSalesDashboard = async (req, res) => {
     const renewalsSoon = renewals.filter((r) => r.status !== "Upcoming");
     const deliverableItems = deliverables.flatMap((d) => d.items);
 
+    // Last 6 months: contract value booked and money collected, per month (for the charts).
+    const months = Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+      return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, label: d.toLocaleDateString("en-IN", { month: "short" }), booked: 0, collected: 0 };
+    });
+    const monthOf = (date) => { const d = new Date(date); return months.find((m) => m.key === `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`); };
+    liveContracts.forEach((c) => {
+      const m = c.createdAt && monthOf(c.createdAt);
+      if (m) m.booked += c.projectAmount || 0;
+      (c.payments || []).forEach((p) => { const pm = p.paymentDate && monthOf(p.paymentDate); if (pm) pm.collected += collectedOf(p); });
+    });
+    const trend = months.map((m) => ({ ...m, booked: round2(m.booked), collected: round2(m.collected) }));
+
     return res.json({
+      trend,
+      clientStatus,
       summary: {
         totalClients: clients.length,
         convertedClients: clients.filter((c) => c.status === "converted").length,

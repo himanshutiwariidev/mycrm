@@ -1,3 +1,5 @@
+import MyTargetCard from "../../components/MyTargetCard";
+import { ChartBox, ChartRow, Donut, GroupedBars } from "../../components/PanelCharts";
 import React, { useCallback, useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
@@ -71,6 +73,8 @@ export default function TelecallerOverview({ userName, onLogCall, onAddLead, onO
         </div>
       </div>
 
+      <MyTargetCard />
+
       {error && <div role="alert" style={{ marginBottom: 14, color: "#dc2626", fontSize: 13, background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 12, padding: "10px 14px" }}>{error}</div>}
 
       {month && (
@@ -131,6 +135,16 @@ export default function TelecallerOverview({ userName, onLogCall, onAddLead, onO
             </SectionCard>
           </div>
 
+          <ChartRow cols="minmax(0, 3fr) minmax(0, 2fr)">
+            <ChartBox title="Meetings booked" subtitle="Booked vs completed — last 6 months" height={240}>
+              <GroupedBars data={month.meetingsTrend || []} series={[{ key: "booked", name: "Booked", color: "#7c3aed" }, { key: "completed", name: "Completed", color: "#16a34a" }]} />
+            </ChartBox>
+            <ChartBox title="My leads pipeline" subtitle={`${month.leadsTotal} lead${month.leadsTotal === 1 ? "" : "s"} by status`} height={240}>
+              <Donut centerLabel="Leads" items={Object.entries(LEAD_STATUS).map(([k, m]) => ({ name: m.label, value: month.leadPipeline?.[k] || 0, color: m.color })).filter((x) => x.value > 0)} />
+            </ChartBox>
+          </ChartRow>
+
+          <div style={{ height: 18 }} />
           <div className="tc-grid-2-even">
             <SectionCard
               title="Follow-ups due"

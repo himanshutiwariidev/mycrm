@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { LogOut, Users, CalendarCheck, Building2, MapPin, Headset, Navigation } from "lucide-react";
+import { Users, CalendarCheck, Building2, MapPin, Headset, Navigation, Target } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import API from "../services/api";
 import ClientsPage from "./ClientsPage";
@@ -8,7 +8,8 @@ import { ClientMeetingsPanel } from "./sections/AdminMeetingsHub";
 import ClientVisitsSection from "./sections/ClientVisitsSection";
 import TelecallingSection from "./sections/TelecallingSection";
 import SalesVisitsSection from "./sections/SalesVisitsSection";
-import logo from "../assets/logo.png";
+import TargetsSection from "./sections/TargetsSection";
+import RolePanelLayout from "../components/RolePanelLayout";
 import "./SalesDashboard.css";
 import "./telecaller/telecaller.css";
 
@@ -17,6 +18,7 @@ import "./telecaller/telecaller.css";
 // records (read-only), clients and visits.
 const VIEWS = [
   { id: "team", label: "Sales Team", Icon: Users },
+  { id: "targets", label: "Targets", Icon: Target },
   { id: "meetings", label: "Meetings", Icon: CalendarCheck },
   { id: "telecalling", label: "Telecalling", Icon: Headset },
   { id: "clients", label: "Clients", Icon: Building2 },
@@ -61,39 +63,16 @@ export default function SalesManagerDashboard() {
   };
 
   return (
-    <div>
-      <div className="sm-header">
-        <img src={logo} alt="Bharat Bizmart" style={{ height: 30, width: "auto", display: "block" }} />
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <div style={{ textAlign: "right" }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: "#0f172a", lineHeight: 1.2 }}>{localStorage.getItem("userName") || "Sales Manager"}</div>
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>Sales Manager</div>
-          </div>
-          <button type="button" onClick={handleLogout} className="sm-logout" title="Sign out">
-            <LogOut size={16} strokeWidth={2} />
-            Logout
-          </button>
-        </div>
-      </div>
-
-      <nav className="sales-tabs" aria-label="Sales manager sections">
-        {VIEWS.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={`sales-tab${view === id ? " active" : ""}`}
-            aria-current={view === id ? "page" : undefined}
-            onClick={() => setView(id)}
-          >
-            <Icon size={15} strokeWidth={2} />
-            {label}
-          </button>
-        ))}
-      </nav>
+    <RolePanelLayout roleLabel="Sales Manager" views={VIEWS} view={view} onSelect={(id) => setView(id)} onLogout={handleLogout}>
 
       {view === "team" && (
         <div className="sales-overview">
           <SalesTeamSection onOpenMeetings={() => setView("meetings", { filter: "unassigned" })} />
+        </div>
+      )}
+      {view === "targets" && (
+        <div className="sales-overview">
+          <TargetsSection />
         </div>
       )}
       {view === "meetings" && (
@@ -119,6 +98,6 @@ export default function SalesManagerDashboard() {
           <ClientVisitsSection />
         </div>
       )}
-    </div>
+    </RolePanelLayout>
   );
 }

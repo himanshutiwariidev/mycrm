@@ -29,6 +29,9 @@ function privateOwnerIds() {
 /** Mongo filter on Client for what this user may see, or null when unrestricted (admin). */
 async function ownerFilter(user) {
   if (user?.role === "salesmanager") return { salesPerson: { $nin: await privateOwnerIds() } };
+  // A team member (role "user") sees only the clients a super admin assigned
+  // to them for work — including the super admin's own clients, so the
+  // deliverables they were given stay visible. Nothing beyond their assignment.
   const field = OWNER_FIELD_BY_ROLE[user?.role];
   return field ? { [field]: user.id } : null;
 }

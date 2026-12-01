@@ -98,7 +98,7 @@ const valueFont = (text, base) => (text.length > 15 ? base - 5 : text.length > 1
 const uniqueClients = (rows = []) => new Set(rows.map((r) => String(r.clientId?._id || r.clientId || r.contractId))).size;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-function Sparkline({ data, color, id, width = 120, height = 44, title }) {
+export function Sparkline({ data, color, id, width = 120, height = 44, title }) {
   if (!data.some((d) => d.value)) return null;
   return (
     <div className="sad-spark" style={{ width, height }} aria-hidden="true" title={title}>
@@ -121,7 +121,7 @@ function Sparkline({ data, color, id, width = 120, height = 44, title }) {
   );
 }
 
-function Change({ percent, compare, goodWhenUp = true, color }) {
+export function Change({ percent, compare, goodWhenUp = true, color }) {
   const value = Number(percent) || 0;
   const up = value >= 0;
   const tone = color || ((goodWhenUp ? up : !up) ? T.green : T.red);
@@ -134,7 +134,7 @@ function Change({ percent, compare, goodWhenUp = true, color }) {
   );
 }
 
-function CardTitle({ Icon, color, bg, children }) {
+export function CardTitle({ Icon, color, bg, children }) {
   return (
     <div className="sad-card-title">
       <span className="sad-icon-box" style={{ background: bg }}><Icon size={15} color={color} strokeWidth={2.2} /></span>
@@ -144,7 +144,7 @@ function CardTitle({ Icon, color, bg, children }) {
 }
 
 // ── Row 1: hero cards ─────────────────────────────────────────────────────
-function Hero({ tone, Icon, iconColor, iconBg, label, sub, value, meta, art }) {
+export function Hero({ tone, Icon, iconColor, iconBg, label, sub, value, meta, art }) {
   return (
     <div className={`sad-hero sad-hero-${tone}`}>
       <div className="sad-hero-icon" style={{ background: iconBg }}>
@@ -282,7 +282,7 @@ function RevenueBySource({ stats, copy }) {
 }
 
 // ── Row 3 ─────────────────────────────────────────────────────────────────
-function MetricCard({ Icon, iconColor, iconBg, label, value, change, sparkline }) {
+export function MetricCard({ Icon, iconColor, iconBg, label, value, change, sparkline }) {
   return (
     <div className="sad-card">
       <CardTitle Icon={Icon} color={iconColor} bg={iconBg}>{label}</CardTitle>

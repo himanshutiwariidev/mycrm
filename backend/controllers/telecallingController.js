@@ -508,6 +508,22 @@ exports.myStats = async (req, res) => {
     ]);
     const followUpsDueCount = await TeleLead.countDocuments({ telecaller: me, status: { $nin: CLOSED_LEAD_STATUSES }, nextFollowUpAt: { $lte: endOfDay() } });
 
+    // For the charts: leads by status (all time) and meetings booked in each of the last 6 months.
+    const now = new Date();
+    const sixFrom = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const [pipelineRows, meetingMonths] = await Promise.all([
+      TeleLead.aggregate([{ $match: { telecaller: me } }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
+      Meeting.aggregate([
+        { $match: { kind: "client", createdBy: me, createdAt: { $gte: sixFrom } } },
+        { $group: { _id: { y: { $year: "$createdAt" }, m: { $month: "$createdAt" } }, booked: { $sum: 1 }, completed: { $sum: { $cond: [{ $eq: ["$status", "completed"] }, 1, 0] } } } },
+      ]),
+    ]);
+    const meetingsTrend = Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+      const row = meetingMonths.find((r) => r._id.y === d.getFullYear() && r._id.m === d.getMonth() + 1);
+      return { label: d.toLocaleDateString("en-IN", { month: "short" }), booked: row?.booked || 0, completed: row?.completed || 0 };
+    });
+
     return res.json({
       range: { from, to },
       today: todayMetrics.summary,
@@ -518,6 +534,8 @@ exports.myStats = async (req, res) => {
       leadsTotal,
       upcomingMeetings,
       meetingStatus: Object.fromEntries(meetingStatus.map((m) => [m._id, m.n])),
+      leadPipeline: Object.fromEntries(pipelineRows.map((r) => [r._id, r.n])),
+      meetingsTrend,
     });
   } catch (error) {
     console.error("myStats:", error);

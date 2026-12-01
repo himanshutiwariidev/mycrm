@@ -540,3 +540,21 @@
     justify-self: start;
   }
 }
+
+/* Sales person / sales manager dashboards reuse this design but scroll
+   normally (their detailed lists follow below). */
+.sad-screen.sad-free {
+  height: auto !important;
+}
+
+.sad-free .sad-row-charts,
+.sad-free .sad-row-bottom {
+  flex: none !important;
+  min-height: 0 !important;
+}
+
+.sad-free .sad-chart-body {
+  height: 250px !important;
+  flex: none !important;
+  min-height: 0;
+}

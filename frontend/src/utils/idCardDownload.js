@@ -140,8 +140,15 @@ function drawField(ctx, x, y, label, value, maxW, iconKind) {
   ctx.fillText(label, x + 31, y + 10);
 
   ctx.fillStyle = "#0d2b55";
-  ctx.font = "700 11px Inter, sans-serif";
-  drawTruncated(ctx, value || "—", x + 31, y + 23, maxW - 34);
+  // Shrink a long value (e.g. an email) to fit before falling back to "…".
+  const text = String(value || "—");
+  let size = 11;
+  ctx.font = `700 ${size}px Inter, sans-serif`;
+  while (size > 8 && ctx.measureText(text).width > maxW - 34) {
+    size -= 0.5;
+    ctx.font = `700 ${size}px Inter, sans-serif`;
+  }
+  drawTruncated(ctx, text, x + 31, y + 23, maxW - 34);
 }
 
 function dataUrlToUint8Array(dataUrl) {
@@ -374,7 +381,8 @@ export async function downloadUserIdCard(user, roleTitle, format = "png") {
   ctx.textAlign = "left";
   ctx.fillStyle = "#e2e8f0";
   ctx.fillRect(fx + 18, rowY + 62, cardW - 36, 1);
-  const emailX = fx + 17 + colW / 2 - 12;
+  // Email starts at the left edge of the details so a long address has room.
+  const emailX = fx + 17;
   drawField(ctx, emailX, rowY + 72, "Email ID", user.email || "—", fx + cardW - 17 - emailX, "mail");
 
   // Footer

@@ -15,6 +15,7 @@ import CreateExpenseSection from "./sections/CreateExpenseSection";
 import CreateMeetingSection from "./sections/CreateMeetingSection";
 import ClientVisitsSection from "./sections/ClientVisitsSection";
 import TelecallingSection from "./sections/TelecallingSection";
+import TargetsSection from "./sections/TargetsSection";
 import AdminMeetingsHub from "./sections/AdminMeetingsHub";
 import DashboardModals from "./sections/DashboardModals";
 import useAdminDashboard from "./sections/useAdminDashboard";
@@ -157,6 +158,8 @@ export default function AdminDashboard() {
         return <AdminMeetingsHub meetings={meetings} setTab={setTab} setDeleteMeeting={setDeleteMeeting} />;
       case "telecalling":
         return <TelecallingSection />;
+      case "targets":
+        return <TargetsSection />;
       case "clientVisits":
         return <ClientVisitsSection />;
       case "createMeeting":

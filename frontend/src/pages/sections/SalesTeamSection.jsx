@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Users, IndianRupee, Wallet, CalendarCheck, MapPin, RefreshCw, UserPlus, ArrowLeft, TrendingUp, ChevronRight } from "lucide-react";
-import { getSalesTeam } from "../../services/clientApi";
-import { T, KpiCard, kpiGridStyle } from "./shared";
+import { getSalesTeam, getSalesDashboard } from "../../services/clientApi";
+import { SalesTeamTop } from "./SalesDashTop";
+
+const PERSON_COLORS = ["#f7931e", "#2563eb", "#16a34a", "#7c3aed", "#db2777", "#0891b2", "#d97706", "#dc2626"];
+import { T } from "./shared";
 import { fmtINR, Card, Segmented, Empty, th, td, linkBtn } from "./salesUi";
 import SalesOverviewSection from "./SalesOverviewSection";
 import "../telecaller/telecaller.css";
@@ -36,6 +39,13 @@ export default function SalesTeamSection({ onOpenMeetings }) {
   const [error, setError] = useState("");
   // null = the team table; "" = whole team's book; an id = one sales person.
   const [focus, setFocus] = useState(null);
+  // Whole team's last-6-months trend (same numbers as the team's book).
+  const [trend, setTrend] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    getSalesDashboard().then(({ data: res }) => { if (alive) setTrend(res.trend || []); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,24 +80,10 @@ export default function SalesTeamSection({ onOpenMeetings }) {
     );
   }
 
-  const s = data?.summary;
   const periodLabel = PERIODS.find((p) => p.value === period)?.label.toLowerCase();
 
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
-        <div>
-          <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: 22, fontWeight: 700, color: T.textPrimary, margin: 0 }}>Sales Team</h1>
-          <p style={{ fontSize: 13, color: T.textSecondary, margin: "4px 0 0" }}>Every sales person&apos;s clients, sales, collections, meetings and visits.</p>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <Segmented options={PERIODS} value={period} onChange={setPeriod} />
-          <button type="button" style={linkBtn} onClick={load} disabled={loading}>
-            <RefreshCw size={13} style={loading ? { animation: "spin 1s linear infinite" } : undefined} /> Refresh
-          </button>
-        </div>
-      </div>
-
       {error && (
         <div style={{ padding: "12px 14px", borderRadius: 12, background: T.redBg, border: `1px solid ${T.redBorder}`, color: T.red, fontSize: 13, marginBottom: 14 }}>{error}</div>
       )}
@@ -95,22 +91,17 @@ export default function SalesTeamSection({ onOpenMeetings }) {
 
       {data && (
         <>
-          {s.unassignedMeetings > 0 && (
-            <button type="button" className="tc-assign-banner" onClick={onOpenMeetings} data-team-unassigned>
-              <UserPlus size={17} />
-              <span><strong>{s.unassignedMeetings} meeting{s.unassignedMeetings === 1 ? "" : "s"}</strong> booked by telecallers {s.unassignedMeetings === 1 ? "is" : "are"} waiting for a sales person</span>
-              <span className="tc-assign-banner-cta">Assign now →</span>
-            </button>
-          )}
-
-          <div style={kpiGridStyle}>
-            <KpiCard Icon={Users} label="Sales People" value={s.salesPeople} color={T.brand} bgColor={T.brandLight} sub={`${s.clients} clients`} />
-            <KpiCard Icon={TrendingUp} label="Sales Booked" value={fmtINR(s.booked)} color="#2563eb" bgColor="#eff6ff" sub={periodLabel} />
-            <KpiCard Icon={IndianRupee} label="Collected" value={fmtINR(s.collected)} color={T.green} bgColor={T.greenBg} sub={periodLabel} />
-            <KpiCard Icon={Wallet} label="Outstanding" value={fmtINR(s.outstanding)} color={T.red} bgColor={T.redBg} sub={s.overdue ? `${s.overdue} overdue` : "Nothing overdue"} />
-            <KpiCard Icon={CalendarCheck} label="Meetings" value={s.meetingsUpcoming} color="#7c3aed" bgColor="#f5f3ff" sub={`upcoming · ${s.meetingsCompleted} done, ${s.meetingsConverted} converted`} />
-            <KpiCard Icon={MapPin} label="Client Visits" value={s.visits} color="#dc2626" bgColor="#fef2f2" sub={periodLabel} />
-          </div>
+          {/* Same design as the super admin dashboard (SalesDashTop.jsx). */}
+          <SalesTeamTop
+            data={data}
+            trend={trend}
+            periodLabel={periodLabel}
+            periodShort={PERIODS.find((p) => p.value === period)?.label}
+            periodControl={<Segmented options={PERIODS} value={period} onChange={setPeriod} />}
+            onRefresh={load}
+            loading={loading}
+            onOpenMeetings={onOpenMeetings}
+          />
 
           <Card
             Icon={Users} iconColor={T.brand} iconBg={T.brandLight}

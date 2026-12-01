@@ -1,11 +1,20 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Users, FileText, Wallet, CalendarClock, PackageCheck, RefreshCw, ChevronDown, ChevronRight,
   CheckCircle2, Inbox, RotateCcw, ArrowUpRight, AlertTriangle,
 } from "lucide-react";
 import { getSalesDashboard } from "../../services/clientApi";
-import { T, KpiCard, kpiGridStyle, fmtShortDate } from "./shared";
+import { SalesPersonTop } from "./SalesDashTop";
+import { ChartBox, ChartRow, Donut, GroupedBars } from "../../components/PanelCharts";
+
+const CLIENT_STATUS_META = [
+  { key: "open", name: "Open leads", color: "#2563eb" },
+  { key: "converted", name: "Converted", color: "#16a34a" },
+  { key: "cold", name: "Cold", color: "#7c3aed" },
+  { key: "ni", name: "Not interested", color: "#dc2626" },
+];
+import { T, fmtShortDate } from "./shared";
 import { fmtINR, Chip, Card, Segmented, Empty, th, td, linkBtn } from "./salesUi";
 import { ProofButton, ProofDialog, proofsForContractDeliverable, useDeliverableProofs } from "../../components/DeliverableProofs";
 
@@ -339,23 +348,9 @@ export default function SalesOverviewSection({ salesPersonId, title, subtitle } 
   const renew = (r) => navigate(`/clients/${r.clientId}/contracts/new?renewFrom=${r.contractId}`);
 
   const s = data?.summary;
-  const deliveredPct = useMemo(
-    () => (s?.totalDeliverables ? Math.round((s.completedDeliverables / s.totalDeliverables) * 100) : 0),
-    [s]
-  );
 
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
-        <div>
-          <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: 22, fontWeight: 700, color: T.textPrimary, margin: 0 }}>{title || "My Dashboard"}</h1>
-          <p style={{ fontSize: 13, color: T.textSecondary, margin: "4px 0 0" }}>{subtitle || "Renewals, payments and delivery status for your clients only."}</p>
-        </div>
-        <button type="button" style={linkBtn} onClick={load} disabled={loading}>
-          <RefreshCw size={13} style={loading ? { animation: "spin 1s linear infinite" } : undefined} /> Refresh
-        </button>
-      </div>
-
       {error && (
         <div style={{ padding: "12px 14px", borderRadius: 12, background: T.redBg, border: `1px solid ${T.redBorder}`, color: T.red, fontSize: 13, marginBottom: 14 }}>
           {error}
@@ -366,22 +361,15 @@ export default function SalesOverviewSection({ salesPersonId, title, subtitle } 
 
       {data && (
         <>
-          <div style={kpiGridStyle}>
-            <KpiCard Icon={Users} label={managerView ? "Clients" : "My Clients"} value={s.totalClients} color={T.brand} bgColor={T.brandLight} sub={`${s.convertedClients} converted`} />
-            <KpiCard Icon={FileText} label="Active Contracts" value={s.activeContracts} color="#2563eb" bgColor="#eff6ff" />
-            <KpiCard
-              Icon={Wallet} label="Balance Due" value={fmtINR(s.totalBalanceDue)} color={T.red} bgColor={T.redBg}
-              sub={s.overdueBalanceCount ? `${s.overdueBalanceCount} overdue` : "Nothing overdue"}
-            />
-            <KpiCard
-              Icon={CalendarClock} label={`Renewals (${s.renewalSoonDays} days)`} value={s.renewalsSoonCount} color={T.yellow} bgColor="#fffbeb"
-              sub={s.renewalsSoonCount ? fmtINR(s.renewalsSoonAmount) : "None due soon"}
-            />
-            <KpiCard
-              Icon={PackageCheck} label="Deliverables Done" value={`${s.completedDeliverables}/${s.totalDeliverables}`} color={T.green} bgColor={T.greenBg}
-              sub={`${deliveredPct}% complete`}
-            />
-          </div>
+          {/* Same design as the super admin dashboard (SalesDashTop.jsx). */}
+          <SalesPersonTop
+            data={data}
+            title={title || "My Dashboard"}
+            subtitle={subtitle || "Renewals, payments and delivery status for your clients only."}
+            onRefresh={load}
+            loading={loading}
+            showTarget={!managerView}
+          />
 
           <RenewalsCard renewals={data.renewals} soonDays={s.renewalSoonDays} openClient={openClient} renew={renew} />
           <BalanceDueCard balanceDue={data.balanceDue} total={s.totalBalanceDue} overdueCount={s.overdueBalanceCount} openClient={openClient} />

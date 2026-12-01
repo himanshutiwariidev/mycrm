@@ -179,3 +179,10 @@
     max-width: none !important;
   }
 }
+
+/* Panel chart rows (components/PanelCharts.jsx) stack on narrower screens. */
+@media (max-width: 1000px) {
+  .pc-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
