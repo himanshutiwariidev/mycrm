@@ -1,6 +1,8 @@
 const User = require("../models/User");
 const SalarySlip = require("../models/salaryModel");
 const PDFDocument = require("pdfkit");
+const fs = require("fs");
+const path = require("path");
 
 const formatCurrency = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -154,187 +156,224 @@ const buildSalarySlipHtml = ({ user, slip }) => {
   `;
 };
 
-const drawInfoCard = (doc, { x, y, w, h, label, value, bgColor, labelColor, valueColor }) => {
-  doc.roundedRect(x, y, w, h, 14).fill(bgColor);
-  doc
-    .fillColor(labelColor)
-    .fontSize(10)
-    .font("Helvetica-Bold")
-    .text(label.toUpperCase(), x + 16, y + 14, { width: w - 32 });
-  doc
-    .fillColor(valueColor)
-    .fontSize(18)
-    .font("Helvetica-Bold")
-    .text(value, x + 16, y + 34, { width: w - 32 });
+// ── Salary slip PDF ─────────────────────────────────────────────────────────
+// Letterhead (logo + company details), employee details, earnings and
+// deductions side by side, net pay with the amount in words, and a footer
+// saying it's electronically generated (no signature needed).
+
+const COMPANY = {
+  name: "Bharat Bizmart",
+  unit: "(A Unit of Cybertricks Media Pvt. Ltd.)",
+  address: "201/7, 2nd Floor, Dimension Tower, Vardhman Market, West Enclave, Pitampura, Delhi – 110034 (West Enclave Metro Station)",
+  contact: "www.bharatbizmart.com  |  info@bharatbizmart.com  |  011-43560253",
 };
+const SLIP_COLORS = { navy: "#0d2b55", orange: "#f7931e", ink: "#0f172a", text: "#334155", muted: "#64748b", line: "#d9dee7", soft: "#f5f7fb", warm: "#fff6ec" };
+
+const slipLogoPath = () => {
+  const candidates = [
+    path.join(__dirname, "../assets/bharatbizmart-logo.png"),
+    path.join(__dirname, "../../frontend/src/assets/logo.png"),
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || null;
+};
+
+/** "2026-12" → "December 2026" (anything else is shown as given). */
+const salaryMonthLabel = (salaryMonth) => {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(salaryMonth || "").trim());
+  if (!match) return String(salaryMonth || "");
+  return new Date(Number(match[1]), Number(match[2]) - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+};
+
+const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+const belowHundred = (n) => (n < 20 ? ONES[n] : `${TENS[Math.floor(n / 10)]}${n % 10 ? ` ${ONES[n % 10]}` : ""}`);
+const belowThousand = (n) => {
+  const h = Math.floor(n / 100);
+  const rest = n % 100;
+  return [h ? `${ONES[h]} Hundred` : "", rest ? belowHundred(rest) : ""].filter(Boolean).join(" ");
+};
+/** Indian numbering: 145000.5 → "Rupees One Lakh Forty Five Thousand and Fifty Paise Only". */
+const amountInWords = (value) => {
+  const amount = Math.max(0, Number(value) || 0);
+  let rupees = Math.floor(amount);
+  const paise = Math.round((amount - rupees) * 100);
+  const parts = [];
+  const crore = Math.floor(rupees / 1e7); rupees %= 1e7;
+  const lakh = Math.floor(rupees / 1e5); rupees %= 1e5;
+  const thousand = Math.floor(rupees / 1000); rupees %= 1000;
+  if (crore) parts.push(`${belowThousand(crore)} Crore`);
+  if (lakh) parts.push(`${belowHundred(lakh)} Lakh`);
+  if (thousand) parts.push(`${belowHundred(thousand)} Thousand`);
+  if (rupees) parts.push(belowThousand(rupees));
+  const words = parts.join(" ") || "Zero";
+  return `Rupees ${words}${paise ? ` and ${belowHundred(paise)} Paise` : ""} Only`;
+};
+
+const maskAccount = (value) => {
+  const text = String(value || "").replace(/\s+/g, "");
+  return text.length > 4 ? `XXXX${text.slice(-4)}` : text;
+};
+const orDash = (value) => (value === null || value === undefined || String(value).trim() === "" ? "—" : String(value).trim());
+const fmtDate = (value) => (value ? new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—");
 
 const generateSalarySlipPdf = ({ user, slip }) =>
   new Promise((resolve, reject) => {
     try {
-      const doc = new PDFDocument({ size: "A4", margin: 0 });
+      const C = SLIP_COLORS;
+      const doc = new PDFDocument({ size: "A4", margin: 0, info: { Title: `Salary Slip - ${user.name} - ${salaryMonthLabel(slip.salaryMonth)}`, Author: COMPANY.name } });
       const buffers = [];
-      const totalAllowances = slip.homeAllowance + slip.travelAllowance + slip.otherAllowance;
-      const totalDeductions = slip.pf + slip.deductions + (slip.leaveDeduction || 0);
-      const grossSalary = slip.basicSalary + totalAllowances;
-      const components = [
-        ["Basic Salary", formatAmount(slip.basicSalary)],
-        ["Home Allowance", formatAmount(slip.homeAllowance)],
-        ["Travel Allowance", formatAmount(slip.travelAllowance)],
-        ["Other Allowance", formatAmount(slip.otherAllowance)],
-        ["Leaves", String(slip.leaves)],
-        ["Leave Deduction", formatAmount(slip.leaveDeduction || 0)],
-        ["PF", formatAmount(slip.pf)],
-        ["Other Deductions", formatAmount(slip.deductions)],
-        ["In Hand", formatAmount(slip.inHand)],
-      ];
-      const pageHeight = 842;
-      const tableCardY = 372;
-      const rowHeight = 28;
-      const tableHeaderHeight = 64;
-      const tableHeight = tableHeaderHeight + components.length * rowHeight;
-      const finalBarHeight = 42;
-      const finalBarY = tableCardY + tableHeight + 18;
-      const footerY = finalBarY + finalBarHeight + 26;
-      const tableCardHeight = Math.min(pageHeight - tableCardY - 40, tableHeight + finalBarHeight + 44);
-
       doc.on("data", (chunk) => buffers.push(chunk));
       doc.on("end", () => resolve(Buffer.concat(buffers)));
       doc.on("error", reject);
 
-      doc.rect(0, 0, 595, 842).fill("#f8fafc");
-      doc.rect(0, 0, 595, 146).fill("#0f172a");
-      doc.save();
-      doc.fillOpacity(0.95).circle(512, 72, 78).fill("#1d4ed8");
-      doc.fillOpacity(0.92).circle(560, 122, 46).fill("#0ea5e9");
-      doc.restore();
+      const PAGE_W = 595;
+      const X = 40;
+      const W = PAGE_W - X * 2;
+      const totalEarnings = slip.basicSalary + slip.homeAllowance + slip.travelAllowance + slip.otherAllowance;
+      const totalDeductions = slip.pf + slip.deductions + (slip.leaveDeduction || 0);
+      const daysInMonth = getDaysInSalaryMonth(slip.salaryMonth);
+      const leaves = Number(slip.leaves) || 0;
+      const monthLabel = salaryMonthLabel(slip.salaryMonth);
 
-      doc
-        .fillColor("#ffffff")
-        .font("Helvetica-Bold")
-        .fontSize(26)
-        .text("Salary Slip", 44, 34);
-      doc
-        .fontSize(11)
-        .font("Helvetica")
-        .fillColor("#cbd5e1")
-        .text(`Issued for ${slip.salaryMonth}`, 44, 68);
-      doc
-        .fontSize(10)
-        .fillColor("#e2e8f0")
-        .text(`Slip No: ${slip.slipNumber}`, 44, 92)
-        .text(`Paid On: ${new Date(slip.paidAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}`, 44, 108);
+      // ── Letterhead ──
+      doc.rect(0, 0, PAGE_W, 5).fill(C.navy);
+      doc.rect(0, 5, PAGE_W, 2).fill(C.orange);
+      const logo = slipLogoPath();
+      if (logo) {
+        doc.image(logo, (PAGE_W - 240) / 2, 24, { fit: [240, 41], align: "center", valign: "center" });
+      } else {
+        doc.font("Helvetica-Bold").fontSize(24).fillColor(C.orange).text("Bharat BizMart", X, 30, { width: W, align: "center" });
+      }
+      doc.font("Helvetica-Bold").fontSize(12).fillColor(C.ink).text(COMPANY.name, X, 76, { width: W, align: "center" });
+      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(C.text).text(COMPANY.unit, X, 91, { width: W, align: "center" });
+      doc.font("Helvetica").fontSize(8.2).fillColor(C.muted).text(COMPANY.address, X, 105, { width: W, align: "center" });
+      doc.font("Helvetica").fontSize(8.2).fillColor(C.navy).text(COMPANY.contact, X, 117, { width: W, align: "center" });
+      doc.moveTo(X, 136).lineTo(X + W, 136).lineWidth(1.4).strokeColor(C.orange).stroke();
+      doc.moveTo(X, 139).lineTo(X + W, 139).lineWidth(0.5).strokeColor(C.navy).stroke();
 
-      drawInfoCard(doc, {
-        x: 44, y: 164, w: 245, h: 72,
-        label: "Employee",
-        value: user.name,
-        bgColor: "#ffffff",
-        labelColor: "#64748b",
-        valueColor: "#0f172a",
-      });
-      doc
-        .fillColor("#64748b")
-        .font("Helvetica")
-        .fontSize(10)
-        .text(user.email, 60, 218, { width: 210 });
+      // ── Title band ──
+      let y = 152;
+      doc.rect(X, y, W, 38).fill(C.navy);
+      doc.rect(X, y, 4, 38).fill(C.orange);
+      doc.font("Helvetica-Bold").fontSize(15).fillColor("#ffffff").text("SALARY SLIP", X + 16, y + 8, { characterSpacing: 1.5 });
+      doc.font("Helvetica").fontSize(9).fillColor("#c9d4e6").text(`Pay period: ${monthLabel}`, X + 16, y + 25);
+      doc.font("Helvetica").fontSize(8.5).fillColor("#c9d4e6").text("Slip No.", X + W - 200, y + 8, { width: 186, align: "right" });
+      doc.font("Helvetica-Bold").fontSize(9.5).fillColor("#ffffff").text(slip.slipNumber, X + W - 200, y + 20, { width: 186, align: "right" });
 
-      drawInfoCard(doc, {
-        x: 306, y: 164, w: 245, h: 72,
-        label: "Net Salary",
-        value: formatAmount(slip.inHand),
-        bgColor: "#eff6ff",
-        labelColor: "#1d4ed8",
-        valueColor: "#1e3a8a",
-      });
-
-      drawInfoCard(doc, {
-        x: 44, y: 254, w: 160, h: 60,
-        label: "Gross",
-        value: formatAmount(grossSalary),
-        bgColor: "#ecfeff",
-        labelColor: "#0f766e",
-        valueColor: "#134e4a",
-      });
-      drawInfoCard(doc, {
-        x: 218, y: 254, w: 160, h: 60,
-        label: "Allowances",
-        value: formatAmount(totalAllowances),
-        bgColor: "#f0fdf4",
-        labelColor: "#166534",
-        valueColor: "#166534",
-      });
-      drawInfoCard(doc, {
-        x: 392, y: 254, w: 159, h: 60,
-        label: "Deductions",
-        value: formatAmount(totalDeductions),
-        bgColor: "#fef2f2",
-        labelColor: "#991b1b",
-        valueColor: "#991b1b",
-      });
-
-      doc
-        .roundedRect(44, tableCardY, 507, tableCardHeight, 18)
-        .fill("#ffffff");
-
-      doc
-        .fillColor("#0f172a")
-        .font("Helvetica-Bold")
-        .fontSize(15)
-        .text("Salary Breakdown", 62, tableCardY + 20);
-
-      doc
-        .fillColor("#64748b")
-        .font("Helvetica")
-        .fontSize(10)
-        .text("Component", 62, tableCardY + 48)
-        .text("Amount", 450, tableCardY + 48, { width: 70, align: "right" });
-
-      doc
-        .moveTo(62, tableCardY + 62)
-        .lineTo(533, tableCardY + 62)
-        .lineWidth(1)
-        .strokeColor("#e2e8f0")
-        .stroke();
-
-      let rowY = tableCardY + 76;
-      components.forEach(([label, value], index) => {
-        if (index % 2 === 0) {
-          doc.roundedRect(58, rowY - 5, 479, 24, 8).fill("#f8fafc");
-        }
-        doc
-          .fillColor("#334155")
-          .font("Helvetica")
-          .fontSize(10)
-          .text(label, 74, rowY);
-        doc
-          .fillColor("#0f172a")
-          .font("Helvetica-Bold")
-          .fontSize(10)
-          .text(value, 432, rowY, { width: 85, align: "right" });
-        rowY += rowHeight;
-      });
-
-      doc
-        .roundedRect(58, finalBarY, 479, finalBarHeight, 12)
-        .fill("#0f172a");
-      doc
-        .fillColor("#cbd5e1")
-        .font("Helvetica-Bold")
-        .fontSize(11)
-        .text("Final In Hand", 76, finalBarY + 13);
-      doc
-        .fillColor("#ffffff")
-        .fontSize(16)
-        .text(formatAmount(slip.inHand), 392, finalBarY + 10, { width: 125, align: "right" });
-
-      doc
-        .fillColor("#64748b")
-        .font("Helvetica")
-        .fontSize(10)
-        .text("This is a system generated salary slip from Bharat Bizmart CRM.", 44, footerY, {
-          width: 507,
-          align: "center",
+      // ── Employee details ──
+      y += 50;
+      const rows = [
+        [["Employee Name", user.name], ["Date of Joining", fmtDate(user.doj)]],
+        [["Employee Code", orDash(user.empCode)], ["PAN", orDash(user.pan)]],
+        [["Designation", orDash(user.designation)], ["Bank A/c No.", orDash(maskAccount(user.bankAccount))]],
+        [["Department", orDash(user.department)], ["Paid On", fmtDate(slip.paidAt)]],
+        [["Email", user.email], ["Pay Period", monthLabel]],
+      ];
+      const rowH = 21;
+      const boxH = 26 + rows.length * rowH + 6;
+      doc.roundedRect(X, y, W, boxH, 6).lineWidth(0.8).strokeColor(C.line).stroke();
+      doc.font("Helvetica-Bold").fontSize(8.5).fillColor(C.orange).text("EMPLOYEE DETAILS", X + 14, y + 10, { characterSpacing: 1 });
+      const half = W / 2;
+      rows.forEach((row, i) => {
+        const ry = y + 26 + i * rowH;
+        if (i % 2 === 0) doc.rect(X + 1, ry - 4, W - 2, rowH).fill(C.soft);
+        row.forEach(([label, value], col) => {
+          const cx = X + 14 + col * half;
+          doc.font("Helvetica").fontSize(8.6).fillColor(C.muted).text(label, cx, ry + 2, { width: 110 });
+          // Long values (an email) shrink to stay on one line.
+          const valueW = half - 130;
+          let size = 9;
+          doc.font("Helvetica-Bold");
+          while (size > 6.5 && doc.fontSize(size).widthOfString(String(value)) > valueW) size -= 0.25;
+          doc.fontSize(size).fillColor(C.ink).text(String(value), cx + 112, ry + 2 + (9 - size) / 2, { width: valueW, lineBreak: false });
         });
+      });
+
+      // ── Earnings | Deductions ──
+      y += boxH + 16;
+      const earnings = [
+        ["Basic Salary", slip.basicSalary],
+        ["Home Allowance", slip.homeAllowance],
+        ["Travel Allowance", slip.travelAllowance],
+        ["Other Allowance", slip.otherAllowance],
+      ];
+      const deductionsList = [
+        ["Provident Fund (PF)", slip.pf],
+        [`Leave Deduction (${leaves} day${leaves === 1 ? "" : "s"})`, slip.leaveDeduction || 0],
+        ["Other Deductions", slip.deductions],
+      ];
+      const lineCount = Math.max(earnings.length, deductionsList.length);
+      const headH = 24;
+      const lineH = 22;
+      const totalH = 26;
+      const tableH = headH + lineCount * lineH + totalH;
+      const colW = W / 2;
+      const amountW = 92;
+
+      doc.rect(X, y, W, headH).fill(C.navy);
+      [["EARNINGS", 0], ["DEDUCTIONS", colW]].forEach(([title, off]) => {
+        doc.font("Helvetica-Bold").fontSize(8.6).fillColor("#ffffff").text(title, X + off + 12, y + 8, { characterSpacing: 0.8 });
+        doc.text("AMOUNT (Rs.)", X + off + colW - amountW - 12, y + 8, { width: amountW, align: "right", characterSpacing: 0.4 });
+      });
+      for (let i = 0; i < lineCount; i++) {
+        const ly = y + headH + i * lineH;
+        if (i % 2 === 1) doc.rect(X, ly, W, lineH).fill(C.soft);
+        [[earnings[i], 0], [deductionsList[i], colW]].forEach(([item, off]) => {
+          if (!item) return;
+          doc.font("Helvetica").fontSize(9.2).fillColor(C.text).text(item[0], X + off + 12, ly + 7, { width: colW - amountW - 30 });
+          doc.font("Helvetica").fontSize(9.2).fillColor(C.ink).text(formatAmount(item[1]), X + off + colW - amountW - 12, ly + 7, { width: amountW, align: "right" });
+        });
+      }
+      const ty = y + headH + lineCount * lineH;
+      doc.rect(X, ty, W, totalH).fill(C.warm);
+      [["Gross Earnings", totalEarnings, 0], ["Total Deductions", totalDeductions, colW]].forEach(([label, value, off]) => {
+        doc.font("Helvetica-Bold").fontSize(9.6).fillColor(C.ink).text(label, X + off + 12, ty + 8);
+        doc.text(formatAmount(value), X + off + colW - amountW - 12, ty + 8, { width: amountW, align: "right" });
+      });
+      doc.rect(X, y, W, tableH).lineWidth(0.8).strokeColor(C.line).stroke();
+      doc.moveTo(X + colW, y + headH).lineTo(X + colW, y + tableH).lineWidth(0.8).strokeColor(C.line).stroke();
+      doc.moveTo(X, ty).lineTo(X + W, ty).lineWidth(0.8).strokeColor(C.line).stroke();
+
+      // ── Net pay ──
+      y += tableH + 16;
+      const netH = 62;
+      doc.roundedRect(X, y, W, netH, 6).fill(C.navy);
+      doc.rect(X, y + 6, 4, netH - 12).fill(C.orange);
+      doc.font("Helvetica-Bold").fontSize(9).fillColor(C.orange).text("NET PAY (IN HAND)", X + 18, y + 12, { characterSpacing: 1 });
+      doc.font("Helvetica").fontSize(8.6).fillColor("#c9d4e6").text(`Gross Earnings ${formatAmount(totalEarnings)}  -  Total Deductions ${formatAmount(totalDeductions)}`, X + 18, y + 27, { width: 300 });
+      doc.font("Helvetica-Oblique").fontSize(8.6).fillColor("#ffffff").text(amountInWords(slip.inHand), X + 18, y + 41, { width: 330, lineBreak: false, ellipsis: true });
+      doc.font("Helvetica-Bold").fontSize(21).fillColor("#ffffff").text(`Rs. ${formatAmount(slip.inHand)}`, X + W - 210, y + 20, { width: 194, align: "right" });
+
+      // ── Attendance summary ──
+      y += netH + 16;
+      const perDay = daysInMonth ? slip.basicSalary / daysInMonth : 0;
+      const tiles = [
+        ["Days in Month", String(daysInMonth)],
+        ["Paid Days", String(Math.max(0, daysInMonth - leaves))],
+        ["Leaves (LOP)", String(leaves)],
+        ["Per Day (Basic)", `Rs. ${formatAmount(perDay)}`],
+      ];
+      const gap = 10;
+      const tileW = (W - gap * (tiles.length - 1)) / tiles.length;
+      doc.font("Helvetica-Bold").fontSize(8.5).fillColor(C.orange).text("ATTENDANCE SUMMARY", X, y, { characterSpacing: 1 });
+      y += 14;
+      tiles.forEach(([label, value], i) => {
+        const tx = X + i * (tileW + gap);
+        doc.roundedRect(tx, y, tileW, 46, 6).fill(C.soft);
+        doc.roundedRect(tx, y, tileW, 46, 6).lineWidth(0.6).strokeColor(C.line).stroke();
+        doc.font("Helvetica").fontSize(8.2).fillColor(C.muted).text(label, tx + 12, y + 9, { width: tileW - 24 });
+        doc.font("Helvetica-Bold").fontSize(13).fillColor(C.ink).text(value, tx + 12, y + 23, { width: tileW - 24 });
+      });
+
+      // ── Footer ──
+      const fy = 772;
+      doc.moveTo(X, fy).lineTo(X + W, fy).lineWidth(0.6).strokeColor(C.line).stroke();
+      doc.font("Helvetica-Oblique").fontSize(9).fillColor(C.text)
+        .text("This is an electronically generated salary slip and does not require a signature.", X, fy + 10, { width: W, align: "center" });
+      doc.font("Helvetica").fontSize(7.6).fillColor(C.muted)
+        .text(`${COMPANY.name} ${COMPANY.unit}  ·  Private & Confidential`, X, fy + 25, { width: W, align: "center" });
+      doc.rect(0, 834, PAGE_W, 2).fill(C.orange);
+      doc.rect(0, 836, PAGE_W, 6).fill(C.navy);
 
       doc.end();
     } catch (error) {
@@ -344,7 +383,7 @@ const generateSalarySlipPdf = ({ user, slip }) =>
 
 exports.paySalary = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select("name email role");
+    const user = await User.findById(req.params.id).select("name email role empCode designation department doj pan bankAccount");
 
     if (!user || user.role === "admin") {
       return res.status(404).json({ message: "Regular user not found" });

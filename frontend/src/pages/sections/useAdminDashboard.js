@@ -70,7 +70,9 @@ export default function useAdminDashboard() {
   // land them on Tasks instead of a section they can't click into.
   // ?tab=clients (etc.) opens that section directly — e.g. "Back to Clients"
   // from a client page lands here with the sidebar, not on a bare page.
-  const defaultTab = localStorage.getItem("role") === "manager" ? "tasks" : "dashboard";
+  // The Dashboard (business overview) is the super admin's only — every other
+  // role lands on its own first section.
+  const defaultTab = { manager: "tasks", hr: "users", sales: "clients" }[localStorage.getItem("role")] || "dashboard";
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get("tab") || defaultTab);
   const [toast, setToast] = useState(null);
   const [showPw, setShowPw] = useState(false);
@@ -827,7 +829,9 @@ export default function useAdminDashboard() {
 
   return {
     users, tasks, clients, projects, contracts, reminders, expenses, meetings, activityLog, dashboardStats,
-    tab, setTab, toast, setToast, showPw, setShowPw,
+    // Never render a section this role can't open — not even for the first
+    // paint before the effect above switches to the default.
+    tab: tabAllowed ? tab : defaultTab, setTab, toast, setToast, showPw, setShowPw,
     userForm, setUserForm, taskForm, setTaskForm, expenseForm, setExpenseForm, meetingForm, setMeetingForm, projectForm, setProjectForm, projectFormTab, setProjectFormTab, projectListTab, setProjectListTab,
     editTask, setEditTask, editTaskForm, setEditTaskForm,
     editUser, setEditUser, editUserForm, setEditUserForm, editProject, setEditProject, showEditPw, setShowEditPw,
