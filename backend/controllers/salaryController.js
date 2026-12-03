@@ -1,8 +1,9 @@
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const SalarySlip = require("../models/salaryModel");
+const Expense = require("../models/Expense");
 const PDFDocument = require("pdfkit");
-const fs = require("fs");
-const path = require("path");
+const { COMPANY, LOGOS } = require("../utils/company");
 
 const formatCurrency = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -161,21 +162,9 @@ const buildSalarySlipHtml = ({ user, slip }) => {
 // deductions side by side, net pay with the amount in words, and a footer
 // saying it's electronically generated (no signature needed).
 
-const COMPANY = {
-  name: "Bharat Bizmart",
-  unit: "(A Unit of Cybertricks Media Pvt. Ltd.)",
-  address: "201/7, 2nd Floor, Dimension Tower, Vardhman Market, West Enclave, Pitampura, Delhi – 110034 (West Enclave Metro Station)",
-  contact: "www.bharatbizmart.com  |  info@bharatbizmart.com  |  011-43560253",
-};
 const SLIP_COLORS = { navy: "#0d2b55", orange: "#f7931e", ink: "#0f172a", text: "#334155", muted: "#64748b", line: "#d9dee7", soft: "#f5f7fb", warm: "#fff6ec" };
 
-const slipLogoPath = () => {
-  const candidates = [
-    path.join(__dirname, "../assets/bharatbizmart-logo.png"),
-    path.join(__dirname, "../../frontend/src/assets/logo.png"),
-  ];
-  return candidates.find((p) => fs.existsSync(p)) || null;
-};
+const slipLogoPath = () => LOGOS.bharatBizmart();
 
 /** "2026-12" → "December 2026" (anything else is shown as given). */
 const salaryMonthLabel = (salaryMonth) => {
@@ -231,7 +220,6 @@ const generateSalarySlipPdf = ({ user, slip }) =>
       const W = PAGE_W - X * 2;
       const totalEarnings = slip.basicSalary + slip.homeAllowance + slip.travelAllowance + slip.otherAllowance;
       const totalDeductions = slip.pf + slip.deductions + (slip.leaveDeduction || 0);
-      const daysInMonth = getDaysInSalaryMonth(slip.salaryMonth);
       const leaves = Number(slip.leaves) || 0;
       const monthLabel = salaryMonthLabel(slip.salaryMonth);
 
@@ -344,27 +332,6 @@ const generateSalarySlipPdf = ({ user, slip }) =>
       doc.font("Helvetica-Oblique").fontSize(8.6).fillColor("#ffffff").text(amountInWords(slip.inHand), X + 18, y + 41, { width: 330, lineBreak: false, ellipsis: true });
       doc.font("Helvetica-Bold").fontSize(21).fillColor("#ffffff").text(`Rs. ${formatAmount(slip.inHand)}`, X + W - 210, y + 20, { width: 194, align: "right" });
 
-      // ── Attendance summary ──
-      y += netH + 16;
-      const perDay = daysInMonth ? slip.basicSalary / daysInMonth : 0;
-      const tiles = [
-        ["Days in Month", String(daysInMonth)],
-        ["Paid Days", String(Math.max(0, daysInMonth - leaves))],
-        ["Leaves (LOP)", String(leaves)],
-        ["Per Day (Basic)", `Rs. ${formatAmount(perDay)}`],
-      ];
-      const gap = 10;
-      const tileW = (W - gap * (tiles.length - 1)) / tiles.length;
-      doc.font("Helvetica-Bold").fontSize(8.5).fillColor(C.orange).text("ATTENDANCE SUMMARY", X, y, { characterSpacing: 1 });
-      y += 14;
-      tiles.forEach(([label, value], i) => {
-        const tx = X + i * (tileW + gap);
-        doc.roundedRect(tx, y, tileW, 46, 6).fill(C.soft);
-        doc.roundedRect(tx, y, tileW, 46, 6).lineWidth(0.6).strokeColor(C.line).stroke();
-        doc.font("Helvetica").fontSize(8.2).fillColor(C.muted).text(label, tx + 12, y + 9, { width: tileW - 24 });
-        doc.font("Helvetica-Bold").fontSize(13).fillColor(C.ink).text(value, tx + 12, y + 23, { width: tileW - 24 });
-      });
-
       // ── Footer ──
       const fy = 772;
       doc.moveTo(X, fy).lineTo(X + W, fy).lineWidth(0.6).strokeColor(C.line).stroke();
@@ -381,9 +348,45 @@ const generateSalarySlipPdf = ({ user, slip }) =>
     }
   });
 
+const SLIP_USER_FIELDS = "name email role empCode designation department doj pan bankAccount";
+
+/** GET /api/salary/slips?month=YYYY-MM&userId= — paid slips (HR / super admin). */
+exports.listSlips = async (req, res) => {
+  try {
+    const filter = {};
+    if (/^\d{4}-\d{2}$/.test(String(req.query.month || ""))) filter.salaryMonth = req.query.month;
+    if (req.query.userId) {
+      if (!mongoose.isValidObjectId(req.query.userId)) return res.json({ slips: [] });
+      filter.userId = req.query.userId;
+    }
+    const slips = await SalarySlip.find(filter).sort({ paidAt: -1 }).limit(1000).select("-__v").lean();
+    return res.json({ slips });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || "Failed to load salary slips" });
+  }
+};
+
+/** GET /api/salary/slips/:id/pdf — the slip PDF again (HR / super admin, or the employee's own). */
+exports.downloadSlip = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Slip not found" });
+    const slip = await SalarySlip.findById(req.params.id).lean();
+    if (!slip) return res.status(404).json({ message: "Slip not found" });
+    const isOwn = String(slip.userId) === String(req.user.id);
+    if (!isOwn && !["admin", "hr"].includes(req.user.role)) return res.status(403).json({ message: "Access denied" });
+    const user = (await User.findById(slip.userId).select(SLIP_USER_FIELDS).lean()) || { name: "Former employee", email: "" };
+    const pdf = await generateSalarySlipPdf({ user, slip });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `${req.query.inline === "1" ? "inline" : "attachment"}; filename="SalarySlip-${String(slip.salaryMonth).replace(/[^a-z0-9-_]/gi, "-")}-${String(user.name).replace(/[^a-z0-9]+/gi, "-")}.pdf"`);
+    return res.end(pdf);
+  } catch (error) {
+    return res.status(500).json({ message: error.message || "Failed to build the slip" });
+  }
+};
+
 exports.paySalary = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select("name email role empCode designation department doj pan bankAccount");
+    const user = await User.findById(req.params.id).select(SLIP_USER_FIELDS);
 
     if (!user || user.role === "admin") {
       return res.status(404).json({ message: "Regular user not found" });
@@ -463,6 +466,23 @@ exports.paySalary = async (req, res) => {
     });
 
     const slip = await SalarySlip.create(slipData);
+
+    // Every paid salary is a company expense — record it automatically.
+    // The slip is already paid and emailed, so a failure here is logged, not returned.
+    try {
+      await Expense.create({
+        title: `Salary - ${user.name} (${salaryMonthLabel(salaryMonth)})`,
+        category: "Salary",
+        amount: slip.inHand,
+        expenseDate: slip.paidAt,
+        paymentMethod: "Other",
+        notes: `Auto-added from salary slip ${slip.slipNumber}${user.empCode ? ` · Emp Code ${user.empCode}` : ""}`,
+        createdBy: req.user.id,
+        salarySlip: slip._id,
+      });
+    } catch (expenseError) {
+      console.error("Salary paid but the expense entry failed:", expenseError);
+    }
 
     return res.status(201).json({
       message: "Salary slip emailed successfully",

@@ -17,6 +17,9 @@
   position: relative;
   perspective: 1200px;
   cursor: pointer;
+  /* Same shape as the back side (idCardBackSvg: 274 × 445), so both faces
+     are exactly the same height. */
+  aspect-ratio: 274 / 445;
 }
 
 .cm-id-inner {
@@ -227,7 +230,7 @@
   z-index: 2;
   display: flex;
   justify-content: center;
-  padding: 6px 18px 8px;
+  padding: 4px 18px 6px;
 }
 
 .cm-id-logo {
@@ -243,12 +246,14 @@
   z-index: 2;
   display: flex;
   justify-content: center;
-  margin-top: 2px;
+  /* Any spare height on the fixed-size card goes above the photo, so the
+     details sit right on top of the footer (no gap under the email). */
+  margin-top: auto;
 }
 
 .cm-id-photo {
-  width: 110px;
-  height: 124px;
+  width: 106px;
+  height: 120px;
   border-radius: 14px;
   border: 1.5px solid #0d2b55;
   background: #eef2ff;
@@ -276,7 +281,7 @@
   font-weight: 700;
   font-size: 16.5px;
   color: #0f172a;
-  margin: 10px 16px 6px;
+  margin: 8px 16px 5px;
 }
 
 .cm-id-name-text {
@@ -333,17 +338,19 @@
   z-index: 2;
   height: 1px;
   background: #cbd5e1;
-  margin: 12px 20px 10px;
+  margin: 9px 20px 8px;
 }
 
 .cm-id-details {
   position: relative;
   z-index: 2;
-  padding: 0 18px 14px;
+  padding: 0 18px 8px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  flex: 1;
+  gap: 8px;
+  /* Natural height — spare card height goes above the photo instead (see
+     .cm-id-photo-wrap), so there's no empty band under the email. */
+  flex: 0 0 auto;
 }
 
 .cm-id-row-2 {

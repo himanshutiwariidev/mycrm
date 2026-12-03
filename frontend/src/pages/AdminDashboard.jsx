@@ -10,6 +10,8 @@ import SalarySection from "./sections/SalarySection";
 import CreateTaskSection from "./sections/CreateTaskSection";
 import CreateProjectSection from "./sections/CreateProjectSection";
 import CreateUserSection from "./sections/CreateUserSection";
+import AssetsSection from "./sections/AssetsSection";
+import LettersSection from "./sections/LettersSection";
 import ExpensesSection from "./sections/ExpensesSection";
 import CreateExpenseSection from "./sections/CreateExpenseSection";
 import CreateMeetingSection from "./sections/CreateMeetingSection";
@@ -72,7 +74,7 @@ export default function AdminDashboard() {
     openCreateProject, openEditProject, cancelProjectForm,
     openEditTask, handleUpdateTask, handleDeleteTask,
     openEditUser, handleUpdateUser, handleDeleteUser, handleToggleUserStatus,
-    openPaySalary, handlePaySalary, handleDeleteProject, handleLogout,
+    openPaySalary, salaryPaidCount, handlePaySalary, handleDeleteProject, handleLogout,
     done, inProg, pend, completionRate, activeProjects, ongoingProjects,
     projectAssignChartData, projectPlatformChartData, projectDueChartData,
     statusPieData, priorityBarData,
@@ -149,7 +151,11 @@ export default function AdminDashboard() {
       case "users":
         return <UsersSection users={users} tasks={tasks} setTab={setTab} openEditUser={openEditUser} setDeleteUser={setDeleteUser} onToggleUserStatus={handleToggleUserStatus} />;
       case "salary":
-        return <SalarySection users={users} openPaySalary={openPaySalary} />;
+        return <SalarySection users={users} openPaySalary={openPaySalary} salaryPaidCount={salaryPaidCount} />;
+      case "assets":
+        return <AssetsSection users={users} />;
+      case "letters":
+        return <LettersSection users={users} />;
       case "expenses":
         return <ExpensesSection expenses={expenses} setTab={setTab} setDeleteExpense={setDeleteExpense} />;
       case "createExpense":

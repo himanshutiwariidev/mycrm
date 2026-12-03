@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Briefcase, Building2, CalendarClock, ClipboardList, Clock,
-  Headset, LayoutDashboard, MapPin, Plus, Receipt, Target, UserPlus, Users,
+  FileText, Headset, Laptop, LayoutDashboard, MapPin, Plus, Receipt, Target, UserPlus, Users,
 } from "lucide-react";
 import API from "../../services/api";
 
@@ -99,6 +99,7 @@ export default function useAdminDashboard() {
   const [deleteMeeting, setDeleteMeeting] = useState(null);
   const [payUser, setPayUser] = useState(null);
   const [payingSalary, setPayingSalary] = useState(false);
+  const [salaryPaidCount, setSalaryPaidCount] = useState(0); // bumps after a payment so Payroll reloads
   const [salaryForm, setSalaryForm] = useState({
     salaryMonth: new Date().toISOString().slice(0, 7),
     basicSalary: "",
@@ -632,11 +633,13 @@ export default function useAdminDashboard() {
     return { daysInMonth, leaves, leaveDeduction, totalAllowances, totalDeductions, inHand };
   }, [salaryForm]);
 
-  const openPaySalary = (user) => {
+  // `month` (YYYY-MM) is the month picked in Payroll; the basic salary starts
+  // from the employee's salary on their profile (editable).
+  const openPaySalary = (user, month) => {
     setPayUser(user);
     setSalaryForm({
-      salaryMonth: new Date().toISOString().slice(0, 7),
-      basicSalary: "",
+      salaryMonth: month || new Date().toISOString().slice(0, 7),
+      basicSalary: user?.salary ? String(user.salary) : "",
       homeAllowance: "",
       travelAllowance: "",
       otherAllowance: "",
@@ -653,8 +656,10 @@ export default function useAdminDashboard() {
     setPayingSalary(true);
     try {
       await API.post(`/salary/pay/${payUser._id}`, salaryForm);
-      showToast(`Salary slip sent to ${payUser.email}`);
+      showToast(`Salary slip sent to ${payUser.email} · added to Expenses`);
       setPayUser(null);
+      fetchExpenses(); // the paid salary is recorded as an expense automatically
+      setSalaryPaidCount((n) => n + 1);
     } catch (error) {
       showToast(error?.response?.data?.message || "Failed to send salary slip", false);
     } finally {
@@ -770,7 +775,11 @@ export default function useAdminDashboard() {
     hr: [
       { id: "users", label: "Users", Icon: Users, section: "overview", color: "#db2777" },
       { id: "attendance", label: "Attendance", Icon: Clock, section: "overview", color: "#d97706" },
+      { id: "expenses", label: "Expenses", Icon: Receipt, section: "overview", color: "#16a34a" },
+      { id: "assets", label: "Assets", Icon: Laptop, section: "overview", color: "#7c3aed" },
       { id: "salary", label: "Salary", Icon: Briefcase, section: "manage", color: "#9333ea" },
+      { id: "letters", label: "Letters", Icon: FileText, section: "manage", color: "#2563eb" },
+      { id: "createExpense", label: "New Expense", Icon: Plus, section: "manage", color: "#16a34a" },
       { id: "createUser", label: "New User", Icon: UserPlus, section: "manage", color: "#db2777" },
     ],
     sales: [
@@ -793,7 +802,9 @@ export default function useAdminDashboard() {
     { id: "clientVisits", label: "Client Visits", Icon: MapPin, section: "overview", color: "#dc2626" },
     { id: "telecalling", label: "Telecalling", Icon: Headset, section: "overview", color: "#0891b2" },
     { id: "targets", label: "Targets", Icon: Target, section: "overview", color: "#f7931e" },
+    { id: "assets", label: "Assets", Icon: Laptop, section: "manage", color: "#7c3aed" },
     { id: "salary", label: "Salary", Icon: Briefcase, section: "manage", color: "#9333ea" },
+    { id: "letters", label: "Letters", Icon: FileText, section: "manage", color: "#2563eb" },
     { id: "createTask", label: "New Task", Icon: Plus, section: "manage", color: "#0891b2" },
     { id: "createProject", label: "New Project", Icon: Plus, section: "manage", color: "#0f766e" },
     { id: "createExpense", label: "New Expense", Icon: Plus, section: "manage", color: "#16a34a" },
@@ -831,7 +842,7 @@ export default function useAdminDashboard() {
     users, tasks, clients, projects, contracts, reminders, expenses, meetings, activityLog, dashboardStats,
     // Never render a section this role can't open — not even for the first
     // paint before the effect above switches to the default.
-    tab: tabAllowed ? tab : defaultTab, setTab, toast, setToast, showPw, setShowPw,
+    tab: tabAllowed ? tab : defaultTab, setTab, salaryPaidCount, toast, setToast, showPw, setShowPw,
     userForm, setUserForm, taskForm, setTaskForm, expenseForm, setExpenseForm, meetingForm, setMeetingForm, projectForm, setProjectForm, projectFormTab, setProjectFormTab, projectListTab, setProjectListTab,
     editTask, setEditTask, editTaskForm, setEditTaskForm,
     editUser, setEditUser, editUserForm, setEditUserForm, editProject, setEditProject, showEditPw, setShowEditPw,

@@ -6,11 +6,15 @@ const {
 } = require("../controllers/expenseController");
 
 const authMiddleware = require("../middleware/authMiddleware");
-const adminOnly = require("../middleware/adminOnly");
+const { requireRole } = require("../middleware/roleAccess");
 
-router.post("/", authMiddleware, adminOnly, createExpense);
-router.get("/", authMiddleware, adminOnly, getExpenses);
-router.put("/:id", authMiddleware, adminOnly, updateExpense);
-router.delete("/:id", authMiddleware, adminOnly, deleteExpense);
+// Super admin and HR (HR records the monthly expenses; paid salaries are added
+// here automatically — see salaryController).
+const expenseAccess = requireRole("admin", "hr");
+
+router.post("/", authMiddleware, expenseAccess, createExpense);
+router.get("/", authMiddleware, expenseAccess, getExpenses);
+router.put("/:id", authMiddleware, expenseAccess, updateExpense);
+router.delete("/:id", authMiddleware, expenseAccess, deleteExpense);
 
 module.exports = router;

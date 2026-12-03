@@ -18,6 +18,9 @@ const ExpenseSchema = new mongoose.Schema(
     },
     notes: { type: String, trim: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    // Set when the expense was added automatically for a paid salary slip
+    // (one expense per slip — the unique sparse index stops duplicates).
+    salarySlip: { type: mongoose.Schema.Types.ObjectId, ref: "SalarySlip" },
   },
   { timestamps: true }
 );
@@ -25,6 +28,7 @@ const ExpenseSchema = new mongoose.Schema(
 // Dashboard stats filters/sums expenses within a date range keyed off expenseDate.
 ExpenseSchema.index({ expenseDate: 1 });
 ExpenseSchema.index({ category: 1 });
+ExpenseSchema.index({ salarySlip: 1 }, { unique: true, sparse: true });
 
 // Explicit collection name: the default "expenses" collides with an unrelated
 // tenant-aware payroll/expense system sharing this MongoDB database (same
