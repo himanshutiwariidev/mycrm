@@ -4,10 +4,6 @@ const Client = require("../models/Client");
 const toValue = (name) => String(name).trim().toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 const toLabel = (value) => String(value).split("-").map((w) => (w.length <= 4 && w === "fmcg" ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
 
-/**
- * Categories already saved on clients (from the old fixed list, or data
- * imported before) become real categories, so their labels keep showing.
- */
 async function adoptExistingCategories() {
   const [used, known] = await Promise.all([
     Client.distinct("businessCategory", { businessCategory: { $nin: [null, ""] } }),

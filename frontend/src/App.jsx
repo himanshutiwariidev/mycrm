@@ -16,9 +16,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import ContractBuilderPage from "./features/contract-builder/pages/ContractBuilderPage";
 
 
-// The client list lives inside each role's dashboard (admin sidebar, sales and
-// user tabs). The bare /clients URL just forwards there, so it never shows up
-// without its navigation.
+
 const CLIENTS_HOME = { admin: "/admin?tab=clients", salesmanager: "/sales-manager?view=clients", sales: "/sales?view=clients", user: "/dashboard?tab=clients" };
 function ClientsHome() {
   return <Navigate to={CLIENTS_HOME[localStorage.getItem("role")] || "/"} replace />;

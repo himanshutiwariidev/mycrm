@@ -91,25 +91,14 @@
   border-radius: 20px;
 }
 
-.cm-id-ribbon {
+.cm-id-header-bg {
   position: absolute;
   top: 0;
   left: 0;
-  width: 136px;
-  height: 104px;
+  width: 100%;
+  height: 176px;
   pointer-events: none;
   z-index: 1;
-}
-
-.cm-id-watermark {
-  position: absolute;
-  right: -36px;
-  top: 46%;
-  width: 170px;
-  opacity: 0.055;
-  pointer-events: none;
-  user-select: none;
-  z-index: 0;
 }
 
 .cm-id-top-bar {
@@ -122,12 +111,11 @@
 }
 
 .cm-id-slot {
-  width: 56px;
-  height: 11px;
+  width: 48px;
+  height: 9px;
   border-radius: 999px;
-  background: #e2e8f0;
-  border: 1px solid #cbd5e1;
-  box-shadow: inset 0 2px 3px rgba(15, 23, 42, 0.16);
+  background: #ffffff;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.25);
 }
 
 .cm-id-actions {
@@ -252,15 +240,15 @@
 }
 
 .cm-id-photo {
-  width: 106px;
-  height: 120px;
+  width: 104px;
+  height: 118px;
   border-radius: 14px;
-  border: 1.5px solid #0d2b55;
+  border: 2px solid #f59e0b;
   background: #eef2ff;
   overflow: hidden;
   display: grid;
   place-items: center;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85), 0 6px 16px rgba(15, 23, 42, 0.18);
 }
 
 .cm-id-photo img {
@@ -313,24 +301,33 @@
   position: relative;
   z-index: 2;
   display: flex;
+  align-items: center;
   justify-content: center;
-  padding: 0 16px;
+  gap: 8px;
+  padding: 0 18px;
+}
+
+.cm-id-pill-line {
+  flex: 1;
+  height: 1px;
+  background: #f59e0b;
+  opacity: 0.7;
 }
 
 .cm-id-pill {
   display: inline-block;
-  max-width: 100%;
-  padding: 5px 18px;
+  max-width: 78%;
+  padding: 3px 18px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #0d2b55 0%, #0a2348 100%);
-  color: #ffffff;
-  font-size: 11.5px;
-  font-weight: 600;
+  background: linear-gradient(105deg, #ea580c 0%, #f59e0b 20%, #fde68a 48%, #f59e0b 78%, #fbbf24 100%);
+  color: #091c42;
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  box-shadow: 0 3px 8px rgba(7, 38, 107, 0.25);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55), 0 2px 6px rgba(15, 23, 42, 0.12);
 }
 
 .cm-id-divider {
@@ -402,7 +399,7 @@
 .cm-id-circle {
   width: 26px;
   height: 26px;
-  border-radius: 50%;
+  border-radius: 7px;
   background: #0d2b55;
   color: #ffffff;
   display: grid;
@@ -430,22 +427,34 @@
 .cm-id-footer {
   position: relative;
   z-index: 2;
-  /* Solid navy with a thin orange edge on top — like the back side's footer. */
-  background: #0d2b55;
-  box-shadow: inset 0 3px 0 #f7931e;
+  background: transparent;
   color: #ffffff;
-  padding: 10px 16px;
+  padding: 24px 16px 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   font-size: 11.5px;
   font-weight: 500;
-  border-top-left-radius: 18px;
   overflow: hidden;
 }
 
-.cm-id-footer > * {
+.cm-id-footer-wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.cm-id-email-divider {
+  width: 1px;
+  height: 26px;
+  background: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.cm-id-footer > *:not(.cm-id-footer-wave) {
   position: relative;
   z-index: 1;
 }

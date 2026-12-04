@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Briefcase, Building2, CalendarClock, ClipboardList, Clock,
-  FileText, Headset, Laptop, LayoutDashboard, MapPin, Plus, Receipt, Target, UserPlus, Users,
+  FileText, Headset, Laptop, Layers, LayoutDashboard, MapPin, Plus, Receipt, Target, UserPlus, Users, Wifi,
 } from "lucide-react";
 import API from "../../services/api";
 
@@ -72,7 +72,7 @@ export default function useAdminDashboard() {
   // from a client page lands here with the sidebar, not on a bare page.
   // The Dashboard (business overview) is the super admin's only — every other
   // role lands on its own first section.
-  const defaultTab = { manager: "tasks", hr: "users", sales: "clients" }[localStorage.getItem("role")] || "dashboard";
+  const defaultTab = { manager: "tasks", hr: "hrDashboard", sales: "clients" }[localStorage.getItem("role")] || "dashboard";
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get("tab") || defaultTab);
   const [toast, setToast] = useState(null);
   const [showPw, setShowPw] = useState(false);
@@ -773,17 +773,20 @@ export default function useAdminDashboard() {
 
   const ROLE_TABS = {
     hr: [
-      { id: "users", label: "Users", Icon: Users, section: "overview", color: "#db2777" },
-      { id: "attendance", label: "Attendance", Icon: Clock, section: "overview", color: "#d97706" },
-      { id: "expenses", label: "Expenses", Icon: Receipt, section: "overview", color: "#16a34a" },
-      { id: "assets", label: "Assets", Icon: Laptop, section: "overview", color: "#7c3aed" },
-      { id: "salary", label: "Salary", Icon: Briefcase, section: "manage", color: "#9333ea" },
-      { id: "letters", label: "Letters", Icon: FileText, section: "manage", color: "#2563eb" },
-      { id: "createExpense", label: "New Expense", Icon: Plus, section: "manage", color: "#16a34a" },
-      { id: "createUser", label: "New User", Icon: UserPlus, section: "manage", color: "#db2777" },
+      { id: "hrDashboard", label: "Dashboard", Icon: LayoutDashboard, section: "overview", color: "#7c3aed" },
+      { id: "users", label: "Users", Icon: Users, section: "people", color: "#db2777" },
+      { id: "attendance", label: "Attendance", Icon: Clock, section: "people", color: "#d97706" },
+      { id: "salary", label: "Salary", Icon: Briefcase, section: "people", color: "#9333ea" },
+      { id: "assets", label: "Assets", Icon: Laptop, section: "people", color: "#7c3aed" },
+      { id: "letters", label: "Letters", Icon: FileText, section: "people", color: "#2563eb" },
+      { id: "expenses", label: "Expenses", Icon: Receipt, section: "finance", color: "#16a34a" },
+      { id: "recharges", label: "Recharges", Icon: Wifi, section: "finance", color: "#0284c7" },
+      { id: "subscriptions", label: "Subscriptions", Icon: Layers, section: "finance", color: "#7c3aed" },
+      { id: "createExpense", label: "New Expense", Icon: Plus, section: "actions", color: "#16a34a" },
+      { id: "createUser", label: "New User", Icon: UserPlus, section: "actions", color: "#db2777" },
     ],
     sales: [
-      { id: "clients", label: "Clients", Icon: Building2, section: "overview", color: "#2563eb" },
+      { id: "clients", label: "Clients", Icon: Building2, section: "crm", color: "#2563eb" },
     ],
   };
 
@@ -791,25 +794,33 @@ export default function useAdminDashboard() {
   // from (see below), since a manager must see every sidebar entry, just
   // with everything besides Tasks/Users greyed out and unclickable.
   const ALL_TABS = [
+    // Overview
     { id: "dashboard", label: "Dashboard", Icon: LayoutDashboard, section: "overview", color: "#7c3aed" },
-    { id: "tasks", label: "All Tasks", Icon: ClipboardList, section: "overview", color: "#0891b2" },
-    { id: "users", label: "All Users", Icon: Users, section: "overview", color: "#db2777" },
-    { id: "attendance", label: "Attendance", Icon: Clock, section: "overview", color: "#d97706" },
-    { id: "clients", label: "Clients", Icon: Building2, section: "overview", color: "#2563eb" },
-    { id: "projects", label: "Projects", Icon: Briefcase, section: "overview", color: "#0f766e" },
-    { id: "expenses", label: "Expenses", Icon: Receipt, section: "overview", color: "#16a34a" },
-    { id: "meetings", label: "Meetings", Icon: CalendarClock, section: "overview", color: "#f7931e" },
-    { id: "clientVisits", label: "Client Visits", Icon: MapPin, section: "overview", color: "#dc2626" },
-    { id: "telecalling", label: "Telecalling", Icon: Headset, section: "overview", color: "#0891b2" },
-    { id: "targets", label: "Targets", Icon: Target, section: "overview", color: "#f7931e" },
-    { id: "assets", label: "Assets", Icon: Laptop, section: "manage", color: "#7c3aed" },
-    { id: "salary", label: "Salary", Icon: Briefcase, section: "manage", color: "#9333ea" },
-    { id: "letters", label: "Letters", Icon: FileText, section: "manage", color: "#2563eb" },
-    { id: "createTask", label: "New Task", Icon: Plus, section: "manage", color: "#0891b2" },
-    { id: "createProject", label: "New Project", Icon: Plus, section: "manage", color: "#0f766e" },
-    { id: "createExpense", label: "New Expense", Icon: Plus, section: "manage", color: "#16a34a" },
-    { id: "createMeeting", label: "New Meeting", Icon: Plus, section: "manage", color: "#f7931e" },
-    { id: "createUser", label: "New User", Icon: UserPlus, section: "manage", color: "#db2777" },
+    // Sales & CRM
+    { id: "clients", label: "Clients", Icon: Building2, section: "crm", color: "#2563eb" },
+    { id: "telecalling", label: "Telecalling", Icon: Headset, section: "crm", color: "#0891b2" },
+    { id: "clientVisits", label: "Client Visits", Icon: MapPin, section: "crm", color: "#dc2626" },
+    { id: "meetings", label: "Meetings", Icon: CalendarClock, section: "crm", color: "#f7931e" },
+    { id: "targets", label: "Targets", Icon: Target, section: "crm", color: "#f7931e" },
+    // Operations
+    { id: "projects", label: "Projects", Icon: Briefcase, section: "operations", color: "#0f766e" },
+    { id: "tasks", label: "All Tasks", Icon: ClipboardList, section: "operations", color: "#0891b2" },
+    // People & HR
+    { id: "users", label: "All Users", Icon: Users, section: "people", color: "#db2777" },
+    { id: "attendance", label: "Attendance", Icon: Clock, section: "people", color: "#d97706" },
+    { id: "salary", label: "Salary", Icon: Briefcase, section: "people", color: "#9333ea" },
+    { id: "assets", label: "Assets", Icon: Laptop, section: "people", color: "#7c3aed" },
+    { id: "letters", label: "Letters", Icon: FileText, section: "people", color: "#2563eb" },
+    // Finance
+    { id: "expenses", label: "Expenses", Icon: Receipt, section: "finance", color: "#16a34a" },
+    { id: "recharges", label: "Recharges", Icon: Wifi, section: "finance", color: "#0284c7" },
+    { id: "subscriptions", label: "Subscriptions", Icon: Layers, section: "finance", color: "#7c3aed" },
+    // Quick Create
+    { id: "createTask", label: "New Task", Icon: Plus, section: "actions", color: "#0891b2" },
+    { id: "createProject", label: "New Project", Icon: Plus, section: "actions", color: "#0f766e" },
+    { id: "createExpense", label: "New Expense", Icon: Plus, section: "actions", color: "#16a34a" },
+    { id: "createMeeting", label: "New Meeting", Icon: Plus, section: "actions", color: "#f7931e" },
+    { id: "createUser", label: "New User", Icon: UserPlus, section: "actions", color: "#db2777" },
   ];
 
   // Manager: sees every sidebar entry (per spec), but only the Task and

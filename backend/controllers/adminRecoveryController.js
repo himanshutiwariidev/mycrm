@@ -5,11 +5,7 @@ const User = require("../models/User");
 const asyncHandler = require("../utils/asyncHandler");
 const { createTransporter } = require("../services/clientService");
 
-// ── Hardcoded recovery email ─────────────────────────────────────────────────
-// This is the ONLY address the OTP is ever sent to, regardless of whatever
-// the admin's current login email is. It is never read from req.body — the
-// frontend registration/reset panel only ever displays it, never lets it be
-// edited. Overridable via env for ops convenience, but never from the UI.
+
 const ADMIN_RECOVERY_EMAIL = (process.env.ADMIN_RECOVERY_EMAIL || "sunny.rathore2012@gmail.com").trim();
 
 const BCRYPT_ROUNDS = 12;
@@ -27,14 +23,9 @@ const clearOtpFields = (user) => {
   // invalidate a reset session clear it explicitly (see set-credentials).
 };
 
-// ── 1. Send OTP to the hardcoded recovery email ─────────────────────────────
-// Creates the admin user record on first-ever call (replaces the old
-// env-var login bootstrap) with a random, unusable password until
-// set-credentials completes.
+
 exports.sendOtp = asyncHandler(async (req, res) => {
-  // Most-recently-created admin wins if more than one admin-role record
-  // exists (e.g. stale leftovers from before this flow existed) — that's
-  // the one actually being logged into today.
+  
   let admin = await User.findOne({ role: "admin" }).sort({ createdAt: -1 });
 
   if (!admin) {
@@ -78,9 +69,6 @@ exports.verifyOtp = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: "Enter the 6-digit code." });
   }
 
-  // Target whichever admin record actually has a pending OTP — correct
-  // regardless of how many admin-role records exist, unlike guessing by
-  // "most recent" independently in every endpoint.
   const admin = await User.findOne({ role: "admin", otpCodeHash: { $ne: null } }).select(
     "+otpCodeHash +otpExpiresAt +otpAttempts +otpSessionId"
   );
@@ -108,8 +96,6 @@ exports.verifyOtp = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: "Incorrect code. Please try again." });
   }
 
-  // Single-use: the code itself can never be verified again after this,
-  // whether or not the admin goes on to complete set-credentials.
   clearOtpFields(admin);
   await admin.save();
 

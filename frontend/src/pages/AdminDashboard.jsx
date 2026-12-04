@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { CheckCircle2, AlertCircle, LogOut, Shield, X, Menu } from "lucide-react";
+import { CheckCircle2, AlertCircle, LogOut, Shield, X, Menu, ChevronDown } from "lucide-react";
 import logo from "../assets/logo.png";
 import DashboardSection from "./sections/DashboardSection";
+import HrOverviewSection from "./sections/HrOverviewSection";
 import TasksSection from "./sections/TasksSection";
 import ClientsPage from "./ClientsPage";
 import ProjectsSection from "./sections/ProjectsSection";
@@ -11,7 +12,10 @@ import CreateTaskSection from "./sections/CreateTaskSection";
 import CreateProjectSection from "./sections/CreateProjectSection";
 import CreateUserSection from "./sections/CreateUserSection";
 import AssetsSection from "./sections/AssetsSection";
+import { vividColor } from "../utils/navColors";
 import LettersSection from "./sections/LettersSection";
+import RechargesSection from "./sections/RechargesSection";
+import SubscriptionsSection from "./sections/SubscriptionsSection";
 import ExpensesSection from "./sections/ExpensesSection";
 import CreateExpenseSection from "./sections/CreateExpenseSection";
 import CreateMeetingSection from "./sections/CreateMeetingSection";
@@ -42,25 +46,27 @@ const ROLE_LABELS = {
 // and would be unreadable here). T.brand (orange) still pops fine on dark
 // and is kept as-is for the active/accent color.
 const SB = {
-  bg: "#020f32",
-  border: "rgba(255,255,255,0.07)",
-  text: "#ffffff",
+  bg: "linear-gradient(180deg, #03133d 0%, #020f32 55%, #010a24 100%)",
+  border: "rgba(255,255,255,0.08)",
+  text: "#e2e8f0",
   muted: "#7b8496",
-  hoverBg: "rgba(247,147,30,0.12)",
-  activeBg: "rgba(247,147,30,0.16)",
+  sectionLabel: "#94a3b8",
+  hoverBg: "rgba(247,147,30,0.11)",
+  activeBg: "rgba(247,147,30,0.15)",
 };
+
+const SIDEBAR_SECTIONS = [
+  { key: "overview", label: "Overview", collapsible: false },
+  { key: "crm", label: "Sales & CRM", collapsible: true },
+  { key: "operations", label: "Operations", collapsible: true },
+  { key: "people", label: "People & HR", collapsible: true },
+  { key: "finance", label: "Finance", collapsible: true },
+  { key: "actions", label: "Quick Create", collapsible: true },
+];
 
 // Each nav item's accent color (e.g. #7c3aed) is tuned for a light
 // background; on the dark sidebar it reads as dim. Blending it partway
 // toward white keeps the same hue but lifts it enough to pop.
-function brighten(hex, amount = 0.35) {
-  const n = parseInt(hex.replace("#", ""), 16);
-  const r = Math.round(((n >> 16) & 255) + (255 - ((n >> 16) & 255)) * amount);
-  const g = Math.round(((n >> 8) & 255) + (255 - ((n >> 8) & 255)) * amount);
-  const b = Math.round((n & 255) + (255 - (n & 255)) * amount);
-  return `rgb(${r}, ${g}, ${b})`;
-}
-
 export default function AdminDashboard() {
   const {
     users, tasks, clients, projects, contracts, reminders, expenses, meetings, activityLog, dashboardStats, fetchDashboardStats,
@@ -88,6 +94,27 @@ export default function AdminDashboard() {
   // Phones only: the sidebar opens as a drawer (styles/mobile.css). No effect on desktop.
   const [navOpen, setNavOpen] = useState(false);
 
+  const [collapsedSections, setCollapsedSections] = useState(() => {
+    try {
+      const saved = localStorage.getItem("adminSidebarCollapsed");
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleSection = (key) => {
+    setCollapsedSections((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem("adminSidebarCollapsed", JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const renderSection = () => {
     switch (tab) {
       case "dashboard":
@@ -100,6 +127,8 @@ export default function AdminDashboard() {
             fetchDashboardStats={fetchDashboardStats}
           />
         );
+      case "hrDashboard":
+        return <HrOverviewSection users={users} leaves={leaves} setTab={setTab} />;
         case "attendance":
         return (
           <AttendanceSection
@@ -156,6 +185,10 @@ export default function AdminDashboard() {
         return <AssetsSection users={users} />;
       case "letters":
         return <LettersSection users={users} />;
+      case "recharges":
+        return <RechargesSection users={users} />;
+      case "subscriptions":
+        return <SubscriptionsSection users={users} />;
       case "expenses":
         return <ExpensesSection expenses={expenses} setTab={setTab} setDeleteExpense={setDeleteExpense} />;
       case "createExpense":
@@ -220,8 +253,11 @@ export default function AdminDashboard() {
 
         .sidebar-nav { scrollbar-width: none; -ms-overflow-style: none; }
         .sidebar-nav::-webkit-scrollbar { display: none; }
-        .nav-btn { border: none; cursor: pointer; font-family: inherit; background: transparent; transition: all .16s; }
-        .nav-btn:hover:not(.nav-active):not(:disabled) { background: ${SB.hoverBg} !important; color: ${T.brand} !important; }
+        .sb-cat-btn { border: none; background: transparent; cursor: pointer; font-family: inherit; width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 7px; transition: background .15s, color .15s; }
+        .sb-cat-btn:hover { background: rgba(255,255,255,0.05); }
+        .sb-cat-btn:hover .sb-cat-label { color: #cbd5e1 !important; }
+        .nav-btn { border: none; cursor: pointer; font-family: inherit; background: transparent; transition: all .16s ease; }
+        .nav-btn:hover:not(.nav-active):not(:disabled) { background: ${SB.hoverBg} !important; color: #ffffff !important; transform: translateX(2px); }
 
         .pri-btn { transition: filter .18s, transform .15s, box-shadow .18s; cursor: pointer; border: none; font-family: inherit; }
         .pri-btn:hover { filter: brightness(1.07); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(247, 147, 30,.3); }
@@ -254,48 +290,110 @@ export default function AdminDashboard() {
 
         {/* ── SIDEBAR ─────────────────────────────────────────────────────── */}
         {navOpen && <div className="m-overlay" onClick={() => setNavOpen(false)} />}
-        <aside className={`m-sidebar${navOpen ? " is-open" : ""}`} style={{ position: "fixed", left: 0, top: 0, bottom: 0, width: 238, background: SB.bg, borderRight: `1px solid ${SB.border}`, display: "flex", flexDirection: "column", zIndex: 100, boxShadow: "2px 0 16px rgba(0,0,0,.18)" }}>
-          <div style={{ padding: "24px 22px 22px", borderBottom: `1px solid ${SB.border}` }}>
-            <img src={logo} alt="Bharat Bizmart" style={{ height: 34, width: "auto", display: "block" }} />
-           {/*  <div style={{ fontSize: 10, color: SB.muted, letterSpacing: ".1em", marginTop: 9, textTransform: "uppercase", fontWeight: 600 }}>Control Center</div> */}
+        <aside className={`m-sidebar${navOpen ? " is-open" : ""}`} style={{ position: "fixed", left: 0, top: 0, bottom: 0, width: 242, background: SB.bg, borderRight: `1px solid ${SB.border}`, display: "flex", flexDirection: "column", zIndex: 100, boxShadow: "4px 0 24px rgba(0,0,0,.22)" }}>
+          <div style={{ padding: "20px 18px 18px", borderBottom: `1px solid ${SB.border}`, display: "flex", flexDirection: "column", gap: 10 }}>
+            <img src={logo} alt="Bharat Bizmart" style={{ height: 32, width: "auto", display: "block" }} />
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 6, alignSelf: "flex-start", padding: "3px 9px", borderRadius: 999, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}>
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: T.brand, boxShadow: `0 0 6px ${T.brand}` }} />
+              <span style={{ fontSize: 10, color: "#cbd5e1", letterSpacing: ".1em", textTransform: "uppercase", fontWeight: 700 }}>
+                {ROLE_LABELS[localStorage.getItem("role")] || "Super Admin"} Console
+              </span>
+            </div>
           </div>
-          <nav className="sidebar-nav" onClick={() => setNavOpen(false)} style={{ flex: "1 1 0%", minHeight: 0, overflowY: "auto", padding: "18px 12px", display: "flex", flexDirection: "column", gap: 2 }}>
-            {["overview", "manage"].map(section => (
-              <div key={section}>
-                <div style={{ fontSize: 10, color: SB.muted, letterSpacing: ".14em", textTransform: "uppercase", fontWeight: 700, padding: section === "manage" ? "18px 12px 8px" : "4px 12px 8px" }}>{section}</div>
-                {TABS.filter(t => t.section === section).map(({ id, label, Icon, color, disabled }) => {
-                  const active = tab === id;
-                  const iconColor = disabled ? SB.muted : (color || T.brand);
-                  const iconGlyphColor = disabled ? SB.muted : brighten(iconColor);
-                  return (
+          <nav className="sidebar-nav" onClick={() => setNavOpen(false)} style={{ flex: "1 1 0%", minHeight: 0, overflowY: "auto", padding: "14px 10px 18px", display: "flex", flexDirection: "column", gap: 6 }}>
+            {SIDEBAR_SECTIONS.map((section, idx) => {
+              const items = TABS.filter((t) => t.section === section.key);
+              if (items.length === 0) return null;
+              const hasActiveChild = items.some((t) => t.id === tab);
+              const isCollapsed = section.collapsible && Boolean(collapsedSections[section.key]) && !hasActiveChild;
+              return (
+                <div key={section.key} style={{ paddingTop: idx === 0 ? 0 : 8, borderTop: idx === 0 ? "none" : "1px solid rgba(255,255,255,0.06)" }}>
+                  {section.collapsible ? (
                     <button
-                      key={id}
-                      className={`nav-btn${active ? " nav-active" : ""}`}
-                      disabled={disabled}
-                      title={disabled ? "Not available for your role" : undefined}
-                      onClick={disabled ? undefined : () => (id === "createProject" ? openCreateProject() : setTab(id))}
-                      style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "8px 12px", borderRadius: 9, textAlign: "left", color: disabled ? SB.muted : (active ? T.brand : SB.text), background: active ? SB.activeBg : "transparent", fontWeight: active ? 600 : 500, fontSize: 13.5, borderLeft: `3px solid ${active ? T.brand : "transparent"}`, opacity: disabled ? 0.45 : 1, cursor: disabled ? "not-allowed" : "pointer" }}
+                      type="button"
+                      className="sb-cat-btn"
+                      onClick={(e) => { e.stopPropagation(); toggleSection(section.key); }}
+                      aria-expanded={!isCollapsed}
+                      style={{ marginBottom: isCollapsed ? 0 : 4 }}
                     >
-                      <div style={{ width: 26, height: 26, borderRadius: 8, flexShrink: 0, display: "grid", placeItems: "center", background: disabled ? `${iconColor}1f` : `${iconColor}33` }}>
-                        <Icon size={14} strokeWidth={2.4} color={iconGlyphColor} />
-                      </div>
-                      {label}
-                      {active && <div style={{ marginLeft: "auto", width: 6, height: 6, borderRadius: "50%", background: T.brand, flexShrink: 0 }} />}
+                      <span className="sb-cat-label" style={{ fontSize: 10, color: hasActiveChild ? T.brand : SB.sectionLabel, letterSpacing: ".13em", textTransform: "uppercase", fontWeight: 700, transition: "color .15s" }}>
+                        {section.label}
+                      </span>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        {isCollapsed && (
+                          <span style={{ fontSize: 10, fontWeight: 600, color: SB.muted, background: "rgba(255,255,255,0.06)", padding: "1px 6px", borderRadius: 999 }}>
+                            {items.length}
+                          </span>
+                        )}
+                        <ChevronDown
+                          size={13}
+                          strokeWidth={2.2}
+                          color={SB.muted}
+                          style={{ transform: isCollapsed ? "rotate(-90deg)" : "rotate(0deg)", transition: "transform .18s ease" }}
+                        />
+                      </span>
                     </button>
-                  );
-                })}
-              </div>
-            ))}
+                  ) : (
+                    <div style={{ fontSize: 10, color: SB.sectionLabel, letterSpacing: ".13em", textTransform: "uppercase", fontWeight: 700, padding: "2px 10px 6px" }}>
+                      {section.label}
+                    </div>
+                  )}
+
+                  {!isCollapsed && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                      {items.map(({ id, label, Icon, color, disabled }) => {
+                        const active = tab === id;
+                        const iconColor = disabled ? SB.muted : (color || T.brand);
+                        // Colourful, bright icon (no background chip) — the vivid version of the item's colour.
+                        const iconGlyphColor = disabled ? SB.muted : vividColor(iconColor);
+                        return (
+                          <button
+                            key={id}
+                            className={`nav-btn${active ? " nav-active" : ""}`}
+                            disabled={disabled}
+                            title={disabled ? "Not available for your role" : undefined}
+                            onClick={disabled ? undefined : () => (id === "createProject" ? openCreateProject() : setTab(id))}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 10,
+                              width: "100%",
+                              padding: "7px 10px",
+                              borderRadius: 9,
+                              textAlign: "left",
+                              color: disabled ? SB.muted : (active ? "#ffffff" : SB.text),
+                              background: active ? SB.activeBg : "transparent",
+                              boxShadow: active ? "inset 0 0 0 1px rgba(247,147,30,0.28)" : "none",
+                              fontWeight: active ? 600 : 500,
+                              fontSize: 13,
+                              borderLeft: `3px solid ${active ? T.brand : "transparent"}`,
+                              opacity: disabled ? 0.42 : 1,
+                              cursor: disabled ? "not-allowed" : "pointer",
+                            }}
+                          >
+                            <span style={{ width: 22, flexShrink: 0, display: "grid", placeItems: "center" }}>
+                              <Icon size={17} strokeWidth={2.2} color={iconGlyphColor} style={disabled ? undefined : { filter: `drop-shadow(0 0 5px ${iconGlyphColor})` }} />
+                            </span>
+                            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+                            {active && <div style={{ width: 6, height: 6, borderRadius: "50%", background: T.brand, boxShadow: `0 0 8px ${T.brand}`, flexShrink: 0 }} />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </nav>
-          <div style={{ padding: "14px 12px", borderTop: `1px solid ${SB.border}` }}>
-            <button className="logout-btn" onClick={handleLogout} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "10px 12px", borderRadius: 9, color: SB.text, background: "transparent", fontSize: 13.5, fontWeight: 500 }}>
+          <div style={{ padding: "12px 10px", borderTop: `1px solid ${SB.border}`, background: "rgba(0,0,0,0.16)" }}>
+            <button className="logout-btn" onClick={handleLogout} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "9px 12px", borderRadius: 9, color: "#cbd5e1", background: "transparent", fontSize: 13, fontWeight: 500 }}>
               <LogOut size={15} strokeWidth={1.8} /> Sign Out
             </button>
           </div>
         </aside>
 
         {/* ── CONTENT ─────────────────────────────────────────────────────── */}
-        <div className="m-content" style={{ marginLeft: 238, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+        <div className="m-content" style={{ marginLeft: 242, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
           <header className="m-topbar" style={{ position: "sticky", top: 0, zIndex: 50, height: 64, padding: "0 36px", display: "flex", alignItems: "center", justifyContent: "space-between", background: T.header, borderBottom: `1px solid ${T.border}`, backdropFilter: "blur(16px)", boxShadow: "0 1px 0 0 #e8eaf0" }}>
             <button type="button" className="m-menu-btn" aria-label="Open menu" onClick={() => setNavOpen(true)}><Menu size={20} /></button>
             <div className="m-topbar-title">

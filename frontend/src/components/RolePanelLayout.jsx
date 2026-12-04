@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { LogOut, Menu } from "lucide-react";
 import logo from "../assets/logo.png";
+import { paletteColor } from "../utils/navColors";
 import "./RolePanelLayout.css";
 
 /**
@@ -25,7 +26,7 @@ export default function RolePanelLayout({ roleLabel, views, view, onSelect, onLo
         </div>
         <nav className="rpl-nav" aria-label={`${roleLabel} sections`} onClick={() => setNavOpen(false)}>
           <div className="rpl-nav-title">Menu</div>
-          {views.map(({ id, label, Icon }) => (
+          {views.map(({ id, label, Icon }, i) => (
             <button
               key={id}
               type="button"
@@ -33,7 +34,7 @@ export default function RolePanelLayout({ roleLabel, views, view, onSelect, onLo
               aria-current={view === id ? "page" : undefined}
               onClick={() => onSelect(id)}
             >
-              <span className="rpl-nav-icon"><Icon size={14} strokeWidth={2.3} /></span>
+              <span className="rpl-nav-icon" style={{ color: paletteColor(i), "--icon-glow": paletteColor(i) }}><Icon size={17} strokeWidth={2.2} /></span>
               {label}
               {view === id && <span className="rpl-nav-dot" />}
             </button>

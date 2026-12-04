@@ -1,4 +1,4 @@
-import cybertrickLogo from "../assets/cybertrick.png";
+import { getWhiteCybertricksLogoUrl } from "./cybertricksWhiteLogo";
 import { idCardBackDataUrl } from "./idCardBackSvg";
 import { uploadedFileUrl } from "./uploads";
 
@@ -218,8 +218,9 @@ const EXPORT_SCALE = 4;
  * Front and Back sides of the employee's ID card in PNG, JPEG, or PDF format.
  */
 export async function downloadUserIdCard(user, roleTitle, format = "png") {
+  const whiteLogoSrc = await getWhiteCybertricksLogoUrl();
   const [logoImg, backImg, photoImg] = await Promise.all([
-    loadImg(cybertrickLogo),
+    loadImg(whiteLogoSrc),
     loadImg(idCardBackDataUrl(user, EXPORT_SCALE)),
     loadSafePhoto(user.photo),
   ]);
@@ -259,50 +260,52 @@ export async function downloadUserIdCard(user, roleTitle, format = "png") {
   roundRectPath(ctx, fx, fy, cardW, cardH, 18);
   ctx.clip();
 
-  // Top-left two-tone ribbon (navy over orange)
-  const orangeGrad = ctx.createLinearGradient(fx, fy + 95, fx + 120, fy);
-  orangeGrad.addColorStop(0, "#e8590c");
-  orangeGrad.addColorStop(0.55, "#f7931e");
-  orangeGrad.addColorStop(1, "#fbb040");
-  ctx.fillStyle = orangeGrad;
+  // Deep-navy curved header with golden/orange wave swoosh
+  const hdrGold = ctx.createLinearGradient(fx, fy + 160, fx + cardW, fy + 40);
+  hdrGold.addColorStop(0, "#d97706");
+  hdrGold.addColorStop(0.45, "#f59e0b");
+  hdrGold.addColorStop(0.75, "#fde047");
+  hdrGold.addColorStop(1, "#f7931e");
+  ctx.fillStyle = hdrGold;
   ctx.beginPath();
   ctx.moveTo(fx, fy);
-  ctx.lineTo(fx + 126, fy);
-  ctx.bezierCurveTo(fx + 80, fy + 22, fx + 33, fy + 52, fx, fy + 100);
+  ctx.lineTo(fx + cardW, fy);
+  ctx.lineTo(fx + cardW, fy + 98);
+  ctx.quadraticCurveTo(fx + 205, fy + 126, fx + 135, fy + 128);
+  ctx.quadraticCurveTo(fx + 58, fy + 130, fx, fy + 164);
   ctx.closePath();
   ctx.fill();
 
-  const blueGrad = ctx.createLinearGradient(fx, fy, fx + 85, fy + 80);
-  blueGrad.addColorStop(0, "#0a2348");
-  blueGrad.addColorStop(1, "#0d2b55");
-  ctx.fillStyle = blueGrad;
+  const hdrNavy = ctx.createLinearGradient(fx, fy, fx, fy + 150);
+  hdrNavy.addColorStop(0, "#0d2b55");
+  hdrNavy.addColorStop(1, "#0a2348");
+  ctx.fillStyle = hdrNavy;
   ctx.beginPath();
   ctx.moveTo(fx, fy);
-  ctx.lineTo(fx + 91, fy);
-  ctx.bezierCurveTo(fx + 56, fy + 19, fx + 25, fy + 46, fx, fy + 85);
+  ctx.lineTo(fx + cardW, fy);
+  ctx.lineTo(fx + cardW, fy + 76);
+  ctx.quadraticCurveTo(fx + 218, fy + 120, fx + 135, fy + 122);
+  ctx.quadraticCurveTo(fx + 58, fy + 124, fx, fy + 152);
   ctx.closePath();
   ctx.fill();
 
   // Lanyard slot
-  roundRectPath(ctx, fx + cardW / 2 - 26, fy + 12, 52, 10, 5);
-  ctx.fillStyle = "#e2e8f0";
+  roundRectPath(ctx, fx + cardW / 2 - 24, fy + 12, 48, 9, 4.5);
+  ctx.fillStyle = "#ffffff";
   ctx.fill();
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = 1;
-  ctx.stroke();
 
-  // Company logo
+  // Company logo (white wordmark on navy)
   if (logoImg) {
     const lh = 44;
     const lw = (logoImg.width / logoImg.height) * lh;
-    ctx.drawImage(logoImg, fx + (cardW - lw) / 2, fy + 40, lw, lh);
+    ctx.drawImage(logoImg, fx + (cardW - lw) / 2, fy + 34, lw, lh);
   }
 
-  // Passport photo
-  const pw = 108;
-  const ph = 124;
+  // Passport photo with gold border
+  const pw = 104;
+  const ph = 118;
   const px = fx + (cardW - pw) / 2;
-  const py = fy + 96;
+  const py = fy + 92;
 
   ctx.save();
   roundRectPath(ctx, px, py, pw, ph, 13);
@@ -321,99 +324,122 @@ export async function downloadUserIdCard(user, roleTitle, format = "png") {
   }
   ctx.restore();
   roundRectPath(ctx, px, py, pw, ph, 13);
-  ctx.strokeStyle = "#0d2b55";
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#f59e0b";
+  ctx.lineWidth = 2;
   ctx.stroke();
 
   // Name
   ctx.fillStyle = "#0f172a";
-  ctx.font = "700 16px Inter, sans-serif";
+  ctx.font = "700 16.5px Inter, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  ctx.fillText(user.name || "", fx + cardW / 2, py + ph + 26, cardW - 28);
+  ctx.fillText(user.name || "", fx + cardW / 2, py + ph + 24, cardW - 28);
 
-  // Designation pill
+  // Golden designation pill with side lines
   const pillText = user.designation || roleTitle || "";
-  ctx.font = "600 11px Inter, sans-serif";
-  const pillW = Math.min(cardW - 44, Math.max(100, ctx.measureText(pillText).width + 32));
+  ctx.font = "700 10.5px Inter, sans-serif";
+  const pillW = Math.min(cardW - 64, Math.max(96, ctx.measureText(pillText).width + 32));
   const pillX = fx + (cardW - pillW) / 2;
-  const pillY = py + ph + 36;
-  const pillGrad = ctx.createLinearGradient(pillX, pillY, pillX, pillY + 23);
-  pillGrad.addColorStop(0, "#0d2b55");
-  pillGrad.addColorStop(1, "#0a2348");
-  roundRectPath(ctx, pillX, pillY, pillW, 23, 11.5);
+  const pillY = py + ph + 33;
+  const pillH = 19;
+  ctx.fillStyle = "#f59e0b";
+  ctx.fillRect(fx + 18, pillY + pillH / 2, pillX - (fx + 18) - 8, 1);
+  ctx.fillRect(pillX + pillW + 8, pillY + pillH / 2, fx + cardW - 18 - (pillX + pillW + 8), 1);
+  const pillGrad = ctx.createLinearGradient(pillX, pillY, pillX + pillW, pillY + 10);
+  pillGrad.addColorStop(0, "#ea580c");
+  pillGrad.addColorStop(0.2, "#f59e0b");
+  pillGrad.addColorStop(0.48, "#fde68a");
+  pillGrad.addColorStop(0.78, "#f59e0b");
+  pillGrad.addColorStop(1, "#fbbf24");
+  ctx.save();
+  ctx.shadowColor = "rgba(15, 23, 42, 0.12)";
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
+  roundRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
   ctx.fillStyle = pillGrad;
   ctx.fill();
-  ctx.fillStyle = "#ffffff";
+  ctx.restore();
+  ctx.fillStyle = "#091c42";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(pillText, fx + cardW / 2, pillY + 12, pillW - 14);
+  ctx.fillText(pillText, fx + cardW / 2, pillY + pillH / 2 + 0.5, pillW - 14);
 
   // Divider
   ctx.fillStyle = "#cbd5e1";
-  ctx.fillRect(fx + 18, pillY + 38, cardW - 36, 1);
+  ctx.fillRect(fx + 18, pillY + 35, cardW - 36, 1);
 
   // Fields: Emp Code · Department · Blood Group in three columns, then Email ID.
-  const rowY = pillY + 50;
+  const rowY = pillY + 46;
   const colW = (cardW - 34) / 3;
   const stat = (i, label, value, iconKind) => {
     const cx = fx + 17 + colW * i + colW / 2;
     ctx.fillStyle = "#0d2b55";
-    ctx.beginPath();
-    ctx.arc(cx, rowY + 11, 11.5, 0, Math.PI * 2);
+    roundRectPath(ctx, cx - 12.5, rowY, 25, 25, 6.5);
     ctx.fill();
-    drawCircleIcon(ctx, cx, rowY + 11, iconKind);
+    drawCircleIcon(ctx, cx, rowY + 12.5, iconKind);
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "#64748b";
     ctx.font = "600 9.5px Inter, sans-serif";
-    ctx.fillText(label, cx, rowY + 35);
+    ctx.fillText(label, cx, rowY + 37);
     ctx.fillStyle = "#0d2b55";
     ctx.font = "700 11px Inter, sans-serif";
     let v = String(value || "—");
     while (v.length > 1 && ctx.measureText(v).width > colW - 8) v = v.slice(0, -1);
-    ctx.fillText(v === String(value || "—") ? v : `${v.slice(0, -1)}…`, cx, rowY + 49);
-    if (i > 0) { ctx.fillStyle = "#e2e8f0"; ctx.fillRect(fx + 17 + colW * i, rowY, 1, 52); }
+    ctx.fillText(v === String(value || "—") ? v : `${v.slice(0, -1)}…`, cx, rowY + 51);
+    if (i > 0) { ctx.fillStyle = "#e2e8f0"; ctx.fillRect(fx + 17 + colW * i, rowY, 1, 54); }
   };
   stat(0, "Emp Code", user.empCode, "emp");
   stat(1, "Department", user.department || roleTitle, "dept");
   stat(2, "Blood Group", user.bloodGroup, "blood");
   ctx.textAlign = "left";
   ctx.fillStyle = "#e2e8f0";
-  ctx.fillRect(fx + 18, rowY + 62, cardW - 36, 1);
-  // Email starts at the left edge of the details so a long address has room.
+  ctx.fillRect(fx + 18, rowY + 63, cardW - 36, 1);
   const emailX = fx + 17;
-  drawField(ctx, emailX, rowY + 72, "Email ID", user.email || "—", fx + cardW - 17 - emailX, "mail");
+  drawField(ctx, emailX, rowY + 73, "Email ID", user.email || "—", fx + cardW - 17 - emailX, "mail");
 
-  // Footer
-  const footerH = 36;
-  // Solid navy with a thin orange edge on top (same as on screen / the back side).
-  const footerPath = (top) => {
-    ctx.beginPath();
-    ctx.moveTo(fx, top + 14);
-    ctx.quadraticCurveTo(fx, top, fx + 16, top);
-    ctx.lineTo(fx + cardW, top);
-    ctx.lineTo(fx + cardW, fy + cardH);
-    ctx.lineTo(fx, fy + cardH);
-    ctx.closePath();
-  };
-  footerPath(fy + cardH - footerH);
-  ctx.fillStyle = "#f7931e";
+  // Footer with smooth silk-ribbon golden wings + deep navy S-curve
+  const footerH = 56;
+  const fTop = fy + cardH - footerH;
+  const ftrGold = ctx.createLinearGradient(fx, fy + cardH - 12, fx + cardW, fTop + 8);
+  ftrGold.addColorStop(0, "#f7931e");
+  ftrGold.addColorStop(0.25, "#fbbf24");
+  ftrGold.addColorStop(0.5, "#fde047");
+  ftrGold.addColorStop(0.75, "#f59e0b");
+  ftrGold.addColorStop(1, "#f7931e");
+  ctx.fillStyle = ftrGold;
+  ctx.beginPath();
+  ctx.moveTo(fx, fy + cardH);
+  ctx.lineTo(fx, fTop + 40);
+  ctx.bezierCurveTo(fx + 28, fTop + 12, fx + 72, fTop + 15, fx + 137, fTop + 16);
+  ctx.bezierCurveTo(fx + 202, fTop + 17, fx + 244, fTop + 14, fx + cardW, fTop);
+  ctx.lineTo(fx + cardW, fy + cardH);
+  ctx.closePath();
   ctx.fill();
-  footerPath(fy + cardH - footerH + 3);
-  ctx.fillStyle = "#0d2b55";
+
+  const ftrNavy = ctx.createLinearGradient(fx, fTop, fx, fy + cardH);
+  ftrNavy.addColorStop(0, "#0d2b55");
+  ftrNavy.addColorStop(1, "#0a2348");
+  ctx.fillStyle = ftrNavy;
+  ctx.beginPath();
+  ctx.moveTo(fx, fy + cardH);
+  ctx.lineTo(fx, fTop + 49);
+  ctx.bezierCurveTo(fx + 26, fTop + 18, fx + 74, fTop + 18, fx + 137, fTop + 19);
+  ctx.bezierCurveTo(fx + 200, fTop + 20, fx + 244, fTop + 18, fx + cardW, fTop + 8);
+  ctx.lineTo(fx + cardW, fy + cardH);
+  ctx.closePath();
   ctx.fill();
 
   const urlText = "www.cybertricksmedia.com";
   ctx.font = "500 11px Inter, sans-serif";
   const urlW = ctx.measureText(urlText).width;
-  const totalFooterW = 13 + 8 + 1 + 8 + urlW; // globe + gap + | + gap + url
+  const totalFooterW = 13 + 8 + 1 + 8 + urlW;
   const startX = fx + (cardW - totalFooterW) / 2;
-  const fCy = fy + cardH - footerH / 2 + 1.5;
+  const fCy = fy + cardH - 14;
 
-  // White globe icon
+  // Orange globe icon
   ctx.save();
-  ctx.strokeStyle = "#ffffff";
+  ctx.strokeStyle = "#f59e0b";
   ctx.lineWidth = 1.1;
   ctx.beginPath();
   ctx.arc(startX + 6, fCy, 5.5, 0, Math.PI * 2);

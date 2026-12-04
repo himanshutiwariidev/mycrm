@@ -1,11 +1,4 @@
-// Month-by-month view of contract task deliverables (mirrors
-// backend/utils/taskPeriods.js).
-//
-// A contract runs for a number of months (from its end date, or its
-// "timeline" text such as "1 year" / "6 months"), starting in the calendar
-// month it starts in. Monthly / weekly items have a target every month and
-// their own delivered count per month (item.progress[{ period: "YYYY-MM" }]);
-// one-time items have one target for the whole contract (period "all").
+
 
 export const WHOLE_CONTRACT = "all";
 export const isPeriodic = (frequency) => frequency === "month" || frequency === "week";
@@ -97,11 +90,6 @@ export function targetFor(item, key) {
 /** The period an item is tracked in when viewing month `key`. */
 export const periodFor = (item, key) => (isPeriodic(item.frequency) ? key : WHOLE_CONTRACT);
 
-/**
- * Delivered in a period. Tasks from before monthly tracking only have one
- * running `delivered` count — it's shown in the month the task was last
- * updated (the server files it there on the next update too).
- */
 export function deliveredFor(item, period, task) {
   if (item.progress?.length) return item.progress.find((p) => p.period === period)?.delivered || 0;
   if (!item.delivered) return 0;
@@ -109,14 +97,7 @@ export function deliveredFor(item, period, task) {
   return period === legacyPeriod ? item.delivered : 0;
 }
 
-/**
- * Everything a task card needs for month `key`:
- *   inRange / index / count — "Month 3 of 12"
- *   items[] — per item: period, target, delivered, pending, editable
- *   done / target / pending — totals for the month (monthly items)
- *   backlog[] — earlier months (within the contract, up to `key`) with work
- *   still pending, newest first; backlogTotal — their sum
- */
+
 export function taskMonthView(task, key) {
   const current = currentMonthKey();
   const position = contractMonthOf(task, key);

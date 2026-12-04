@@ -1,6 +1,4 @@
-// CORS configuration — origins are read exclusively from environment variables.
-// Never allow origin: "*" in production; that disables cookie-based auth and
-// exposes every authenticated endpoint to any website.
+
 const allowedOrigins = [
   process.env.CLIENT_URL,
   process.env.ADMIN_URL,

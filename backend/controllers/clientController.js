@@ -26,14 +26,7 @@ async function salesPersonOffLimits(user, salesPersonId) {
 const ActivityLog = require("../models/ActivityLog");
 const { computeLeafFinalPrice, SERVICE_CATEGORY_LABELS } = require("../utils/pricingHelpers");
 
-// ============= CLIENT OPERATIONS =============
 
-// The "Sales Person" field accepts either an existing User's ObjectId
-// (picked from the dropdown) or a plain typed name for someone not added as
-// a User yet — resolve which one it is so a free-text name never hits the
-// ObjectId-ref `salesPerson` field (which would throw a cast error) and
-// isn't silently dropped either. The two output fields are mutually
-// exclusive on the Client document.
 const resolveSalesPersonFields = async (value) => {
   const text = typeof value === "string" ? value.trim() : value;
   if (!text) return { salesPerson: null, salesPersonName: null };
@@ -77,13 +70,7 @@ exports.createClient = async (req, res) => {
       }
     }
 
-    // Sales Person assignment:
-    //  - Admin (or any other role reaching this endpoint): use whatever was
-    //    selected in the form, unchanged — including left blank.
-    //  - Sales: always force-assign to themselves, regardless of what (if
-    //    anything) was submitted. A salesperson can only ever onboard clients
-    //    under their own name, so this also closes off the client showing up
-    //    with no owner — or the wrong owner — on their own Sales Dashboard.
+   
     if (!(await isKnownCategory(businessCategory))) {
       return res.status(400).json({ message: "Choose a category from the list, or add it with +" });
     }
@@ -597,18 +584,7 @@ exports.getAllActivity = async (req, res) => {
   }
 };
 
-// ============= CONTRACT OPERATIONS =============
 
-// Turns a freshly-created contract's deliverables into unassigned Task
-// records so they show up in the "All Tasks" section for an admin to assign
-// to a team member — replaces the old client-level "Assign Task" flow.
-//
-// One task per SERVICE CATEGORY (e.g. "Social Media"), not one per individual
-// deliverable — a contract with 3 Social Media deliverables (AI Creative, AI
-// Reels, Graphic Creatives) creates a single bundled task carrying all 3 as a
-// compact `deliverables` summary, instead of 3 separate tasks. Only called
-// from createContract (never from updateContract), so editing/re-saving a
-// contract can never generate duplicate tasks.
 async function createTasksFromDeliverables(contract, client, createdByUserId) {
   if (!contract.deliverables?.length) return;
 
@@ -692,20 +668,14 @@ exports.createContract = async (req, res) => {
       renewedFromContractId: renewedFromContractId || undefined,
     });
 
-    // Auto-create one unassigned Task per deliverable so they show up in
-    // "All Tasks" for an admin to assign to a team member — replaces the old
-    // client-level "Assign Task" flow. Best-effort: a failure here must never
-    // fail contract creation itself.
+  
     try {
       await createTasksFromDeliverables(contract, client, req.user.id);
     } catch (taskError) {
       console.error("Error auto-creating tasks from deliverables:", taskError);
     }
 
-    // No PDF/email is generated on creation anymore — the contract is
-    // immediately visible to the client in their portal (getMyProject
-    // returns contracts of any status), and can still be emailed manually
-    // later via the "Send Email" action (exports.sendContract), unchanged.
+  
     await logActivity(clientId, "contract_created", `Contract "${projectName}" created`, { contractId: contract._id, projectAmount });
 
     return res.status(201).json({
@@ -945,9 +915,6 @@ const matchServiceCategory = (text) => {
   return "otherServices";
 };
 
-// Returns { salesPerson, salesPersonName } — a matched User's id, or (when
-// the sheet names someone who isn't a User yet) their name as free text,
-// same as a name typed directly into the Add Client form.
 const resolveImportSalesPerson = async (value, currentUser) => {
   if (currentUser.role === "sales") return { salesPerson: currentUser.id, salesPersonName: undefined };
   const text = normalizeImportText(value);
@@ -1064,10 +1031,7 @@ exports.importClients = async (req, res) => {
               notes: "Imported payment",
             }]
           : [];
-        // Best-effort category so imported contracts show up on the "Service
-        // Wise Active Cases" / renewal-service-name dashboard widgets, which
-        // read off selectedServices — a structured field a plain CSV row has
-        // no equivalent of.
+  
         const selectedServices = projectAmount > 0
           ? [{
               categoryId: matchServiceCategory(`${projectName} ${projectScope}`),
@@ -1118,9 +1082,7 @@ exports.importClients = async (req, res) => {
   }
 };
 
-// List filter for client-scoped collections (contracts, reminders): admin sees
-// everything (optionally narrowed to ?clientId), while a sales person only
-// ever sees their own clients' records — a ?clientId they don't own matches nothing.
+
 async function scopedClientFilter(req) {
   const { clientId } = req.query;
   const owned = await getOwnedClientIds(req.user);
@@ -1215,11 +1177,7 @@ exports.sendContract = async (req, res) => {
 exports.updateContract = async (req, res) => {
   try {
     const updatePayload = { ...req.body };
-    // Marker-only flag sent by the wizard's final "Update Contract" submit —
-    // never persisted on the document. The same route also receives a PUT
-    // every ~1.5s from autosave while a contract is being edited (see
-    // useAutosave.js), and those must NOT show up in the activity timeline —
-    // only this deliberate, final save should log an entry.
+   
     const shouldLogEdit = Boolean(updatePayload.logEdit);
     delete updatePayload.logEdit;
     // Bad debt is only changed through its own endpoints; an edit's manual
@@ -1263,13 +1221,7 @@ exports.deleteContract = async (req, res) => {
       return res.status(404).json({ message: "Contract not found" });
     }
 
-    // This contract was itself a renewal (see "Renew Contract") — deleting it
-    // undoes that renewal, so the original contract it renewed must stop
-    // being marked "Completed", or it silently vanishes from Renewal Cases
-    // forever even though it's unrenewed again. Reset to the schema default;
-    // the dashboard's own date-based logic re-derives Upcoming/Overdue from
-    // validUntil on every request, same as any contract that was never
-    // renewed at all.
+
     if (contract.renewedFromContractId) {
       await Contract.findByIdAndUpdate(contract.renewedFromContractId, { renewalStatus: "Upcoming" });
     }
@@ -1564,11 +1516,7 @@ exports.getMyProject = async (req, res) => {
 
 exports.getDashboardStats = async (req, res) => {
   try {
-    // When the frontend passes explicit start/end, it has already computed the precise
-    // UTC instant for the user's local day boundaries — use it as-is. Only the
-    // no-params fallback (defaulting to "this month") needs us to compute boundaries,
-    // and that's done directly in local server time below, not via a second setHours()
-    // pass that would re-interpret an already-correct instant in the wrong timezone.
+    
     const now = new Date();
     // Accept both start/end (existing frontend contract) and startDate/endDate
     // (the names used elsewhere in the spec for this endpoint) — same meaning.
@@ -1596,10 +1544,7 @@ exports.getDashboardStats = async (req, res) => {
       // list which client/contract each case belongs to, for the drill-down view.
       Contract.find(dateFilter).populate("clientId", "clientName companyName"),
       PaymentReminder.find(dateFilter),
-      // Unfiltered — needed for the trailing monthly revenue/expense trend,
-      // Balance Due, and Renewal Cases below, all of which must see every
-      // contract regardless of when it was created (and, for renewals, must
-      // be able to carry a still-unrenewed contract into later months too).
+      
       Contract.find().populate({
         path: "clientId",
         select: "clientName companyName salesPerson salesPersonName",
@@ -1634,12 +1579,7 @@ exports.getDashboardStats = async (req, res) => {
     // Per-contract rows behind that split, for the "Revenue: Renewal / New" report.
     const caseRevenueRows = new Map();
 
-    // ── Service Wise Active Cases ────────────────────────────────────────────
-    // "Active" = contractStatus is sent or accepted (a live, non-terminal-
-    // negative contract). Each enabled service/category inside an active
-    // contract is one "case"; its amount is that service's own itemized
-    // selling price (the advance-settings breakdown filled in per service),
-    // not a slice of the contract's single top-level projectAmount.
+   
     const serviceWiseMap = new Map(); // categoryId -> { activeCases, totalAmount }
     let totalActiveCases = 0;
     let totalActiveRevenue = 0;
@@ -1665,15 +1605,7 @@ exports.getDashboardStats = async (req, res) => {
       }
     });
 
-    // "Active" here means both: a real, ongoing contract (not explicitly
-    // rejected or expired — draft counts, since contracts now stay in draft
-    // indefinitely unless an admin manually emails them) AND actually running
-    // during the selected period, i.e. [contractStartDate, validUntil]
-    // overlaps [periodStart, periodEnd] — not merely "created" in that
-    // window. A contract created today (e.g. via import) but covering
-    // Jan-Dec must still show up when the date picker is set to any month
-    // inside that span, so this scans allContracts (unfiltered by createdAt)
-    // rather than the createdAt-scoped `contracts` above.
+    
     const isActiveInPeriod = (contract) => {
       const isActiveStatus = contract.contractStatus !== "rejected" && contract.contractStatus !== "expired";
       if (!isActiveStatus) return false;
@@ -1681,9 +1613,7 @@ exports.getDashboardStats = async (req, res) => {
       const notEndedBeforePeriodStart = !contract.validUntil || new Date(contract.validUntil) >= periodStart;
       return startedByPeriodEnd && notEndedBeforePeriodStart;
     };
-    // A contract whose renewal is itself active in this period has been
-    // superseded — count only the renewal, not both old and new. If the
-    // period ends before the renewal starts, the old one still counts.
+    
     const supersededContractIds = new Set(
       allContracts
         .filter((contract) => contract.renewedFromContractId && isActiveInPeriod(contract))
@@ -1695,13 +1625,7 @@ exports.getDashboardStats = async (req, res) => {
       if (supersededContractIds.has(String(contract._id))) return;
 
       const enabledCategories = (contract.selectedServices || []).filter((cat) => cat?.enabled && (cat.selections || []).length);
-      // Per-service "Selling Price" (Step 3 → Advanced) is what this amount is
-      // normally built from — but a contract entered quickly with only the
-      // top-level Contract Amount filled in (Step 1) and no itemized pricing
-      // sums to ₹0 here despite having a real, fully-paid amount. When that's
-      // true for every enabled category on the contract, fall back to
-      // splitting the contract's actual amount across them instead of
-      // showing a flatly wrong ₹0.
+     
       const rawContractTotal = enabledCategories.reduce(
         (sum, cat) => sum + cat.selections.reduce((s, sel) => s + computeLeafFinalPrice(sel.advanced), 0),
         0
@@ -1742,10 +1666,7 @@ exports.getDashboardStats = async (req, res) => {
       }))
       .sort((a, b) => b.totalAmount - a.totalAmount);
 
-    // "Collected" must key off each payment's OWN date, not the creation date of the
-    // contract it lives on — a payment logged today against an older contract still
-    // belongs in "today". Scanning all contracts (not just ones created in-range) is
-    // what makes that work.
+    
     allContracts.forEach((contract) => {
       contract.payments.forEach((payment) => {
         if (!payment.paymentDate) return;
@@ -1782,10 +1703,7 @@ exports.getDashboardStats = async (req, res) => {
           caseRow.payments += 1;
           if (!caseRow.lastPaidOn || paidOn > caseRow.lastPaidOn) caseRow.lastPaidOn = paidOn;
 
-          // Revenue Summary: Cash is the "Cash" method exactly; every other
-          // recorded method (NEFT, RTGS, Bank Draft, UPI, Cheque, Card Swap,
-          // Other, and legacy values like Bank Transfer/Card/Razorpay) is
-          // digital/bank-settled money, so it's bucketed as "Bank".
+         
           const bucket = payment.method === "Cash" ? "Cash" : "Bank";
           if (!paymentModeFilter || paymentModeFilter === bucket) {
             if (bucket === "Cash") cashCollection += collectedOf(payment);
@@ -1795,12 +1713,7 @@ exports.getDashboardStats = async (req, res) => {
       });
     });
 
-    // ── Period-scoped trend (for the Collections/Expenses/Profit sparklines) ──
-    // Unlike monthlyTrend below (a fixed trailing-8-months view independent of
-    // the picker), this buckets the ACTUAL selected periodStart..periodEnd
-    // range — daily for a short range, weekly for a multi-month range, monthly
-    // for a multi-year range — so the sparkline visibly redraws whenever the
-    // admin changes the date-range picker instead of looking frozen.
+   
     const periodSpanDays = Math.max(1, Math.round((periodEnd - periodStart) / 86400000) + 1);
     const periodGranularity = periodSpanDays <= 62 ? "day" : periodSpanDays <= 370 ? "week" : "month";
 
@@ -1841,12 +1754,7 @@ exports.getDashboardStats = async (req, res) => {
     }
     const periodBucketFor = (date) => periodBucketMap.get(periodBucketKey(date));
 
-    // "Revenue" must reflect money actually collected within the selected range,
-    // keyed off each payment's own paymentDate — same figure as collectedThisMonth
-    // / revenueSummary above. It must NOT be the sum of receivedAmount on contracts
-    // merely created in-range, which silently misses backdated payments recorded
-    // today against older contracts (and over-counts a whole contract's lifetime
-    // receivedAmount just because it happened to be created inside the range).
+    
     totalRevenue = collectedThisMonth;
 
     // ── Expenses / Net Profit ────────────────────────────────────────────────
@@ -1856,18 +1764,7 @@ exports.getDashboardStats = async (req, res) => {
     const totalExpenses = expensesInRange.reduce((sum, e) => sum + (e.amount || 0), 0);
     const netProfit = totalRevenue - totalExpenses;
 
-    // ── Comparison trend (stat-card sparklines + "% from last month") ────────
-    // One point per period — the selected period and the 6 equal periods
-    // before it — so each sparkline's final segment IS the "vs previous
-    // period" comparison printed beside it: the line rises exactly when the %
-    // is positive. (A day-by-day line inside the current period always sagged
-    // toward ₹0 at the end of an in-progress month, contradicting a "+152%".)
-    //
-    // A range covering whole calendar months (e.g. This Month = Nov 1–30)
-    // steps back by calendar months, so "from last month" compares with ALL of
-    // October rather than the 30 days before Nov 1 (which skipped Oct 1). Any
-    // other range steps back by its exact length. Scans the already-fetched
-    // allContracts/allExpenses (unfiltered) rather than issuing new queries.
+   
     const shiftPeriodBack = (k) => {
       const endNext = new Date(periodEnd.getTime() + 1);
       const startsOnFirst = periodStart.getDate() === 1 && periodStart.getHours() === 0 && periodStart.getMinutes() === 0;
@@ -1937,25 +1834,9 @@ exports.getDashboardStats = async (req, res) => {
     const pendingReminders = reminders.filter((r) => r.reminderStatus !== "paid").length;
     const hasData = totalClients > 0 || contracts.length > 0 || reminders.length > 0;
 
-    // ── Balance Due ─────────────────────────────────────────────────────────
-    // Filtered by the contract's own due date (nextDueDate), never by when the
-    // contract was created — a contract created in January with an August due
-    // date must appear in the August Balance Due list, not January's. Scans
-    // allContracts (unfiltered) for the same reason.
-    //
-    // Balance is recomputed here from the real payments ledger rather than
-    // trusted from contract.receivedAmount/dueAmount — those two fields can be
-    // directly overridden by an admin from the contract edit screen (a
-    // deliberate, separate feature), which would otherwise let a stale manual
-    // entry hide or wrongly surface a contract in this list.
+    
     const todayDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    // When the selected period is (or spans) the actual current month, still-
-    // unpaid balances that fell due in an EARLIER period must keep surfacing
-    // here too — otherwise a March-due balance that's still unpaid in August
-    // would only ever show up if an admin thought to go back and re-select
-    // March, instead of showing where it actually matters: today's view.
-    // Viewing a genuinely past period (e.g. July, with July over) stays
-    // strict — only items actually due within that period appear.
+    
     const periodIncludesToday = periodStart <= now && periodEnd >= now;
     const balanceDue = allContracts
       .filter((contract) => contract.nextDueDate)
@@ -2001,15 +1882,7 @@ exports.getDashboardStats = async (req, res) => {
     const totalBalanceDue = balanceDue.reduce((sum, b) => sum + b.balance, 0);
     const overdueBalanceDueCount = balanceDue.filter((b) => b.status === "Overdue").length;
 
-    // ── Renewal Cases ────────────────────────────────────────────────────────
-    // Pending renewals only: one row per not-yet-renewed contract whose
-    // validUntil (the renewal date) falls in the selected range — PLUS any
-    // whose renewal date was in an earlier period but is still unrenewed,
-    // which keeps carrying forward into every later period's view until it's
-    // renewed. Already-renewed ("Completed") contracts are excluded — the
-    // renewal contract itself carries on from there. Unlike Balance Due,
-    // this isn't limited to just the actual current month — a missed renewal
-    // stays visible in every month you look at from its due date onward.
+    
     const renewalCases = allContracts
       .filter((contract) => contract.validUntil && contract.renewalStatus !== "Completed")
       .filter((contract) => {
@@ -2043,9 +1916,7 @@ exports.getDashboardStats = async (req, res) => {
     const totalRenewalCases = renewalCases.length;
     const totalRenewalRevenue = renewalCases.reduce((sum, r) => sum + (r.renewalAmount || 0), 0);
 
-    // Trailing 8-month revenue trend, independent of the selected date-range filter —
-    // "collected" buckets by when each payment was actually made, "outstanding" buckets
-    // by when the contract carrying that due balance was created.
+    
     const TREND_MONTHS = 8;
     const monthBuckets = [];
     for (let i = TREND_MONTHS - 1; i >= 0; i -= 1) {

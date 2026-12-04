@@ -1,9 +1,4 @@
-// Shared by every photo / screenshot upload in the app (client-meeting
-// photos, deliverable work proof).
 
-// Uploaded files are served by the API server under /api/uploads. (Not
-// /uploads: the live server only forwards /api to the backend — anything else
-// returns the frontend page, which is why images showed as broken.)
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://crm.cybertricksmedia.in/api").replace(/\/+$/, "");
 
 /** Public URL of a file the server stored under uploads/ (path like "visit-photos/abc.jpg"). */
@@ -36,13 +31,7 @@ async function decodeImage(file) {
   }
 }
 
-/**
- * Prepares any photo for upload. If this browser can read the format (JPG,
- * PNG, WebP, GIF, BMP, AVIF … and HEIC on iPhone Safari), it's shrunk here to a
- * ≤1600px JPEG of a few hundred KB, so it goes through quickly on mobile data.
- * If it can't (e.g. an iPhone HEIC photo in Chrome, or TIFF), the original is
- * sent and the server converts it to JPEG — so every image format works.
- */
+
 export async function preparePhoto(file) {
   if (!/^image\//.test(file.type) && !IMAGE_EXT.test(file.name)) {
     throw new Error(`"${file.name}" isn't a photo or image file.`);

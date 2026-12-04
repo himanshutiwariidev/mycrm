@@ -41,6 +41,8 @@ const clientCategoryRoutes = require("./routes/clientCategoryRoutes");
 const targetRoutes = require("./routes/targetRoutes");
 const assetRoutes = require("./routes/assetRoutes");
 const letterRoutes = require("./routes/letterRoutes");
+const rechargeRoutes = require("./routes/rechargeRoutes");
+const subscriptionRoutes = require("./routes/subscriptionRoutes");
 
 // ── Controllers used directly on Server-level routes ───────────────────────
 const { loginUser, logoutUser } = require("./controllers/userController");
@@ -182,6 +184,8 @@ app.use("/api/client-categories", clientCategoryRoutes);
 app.use("/api/targets", targetRoutes);
 app.use("/api/assets", assetRoutes);
 app.use("/api/letters", letterRoutes);
+app.use("/api/recharges", rechargeRoutes);
+app.use("/api/subscriptions", subscriptionRoutes);
 
 // ── Shared login entry-point (rate-limited + validated) ──────────────────────
 // This route is also exposed at POST /api/users/login (inside userRoutes) for

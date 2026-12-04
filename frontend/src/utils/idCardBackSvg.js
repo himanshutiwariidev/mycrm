@@ -1,14 +1,3 @@
-// Back side of the employee ID card — the BharatBizMart side of the company's
-// digital card, drawn in SVG: navy header with the
-// logo and the dotted world map with India in orange (shapes traced from the
-// card, see idCardBackShapes.js), contact details, "Our Brands" (the real
-// logos, embedded — see idCardBrandLogos.js), websites and
-// the LinkedIn QR code.
-//
-// One SVG string serves both the on-screen card (inline) and the downloaded
-// PNG (rendered onto the canvas in idCardDownload.js). Text that has to fit a
-// fixed width uses textLength, so it looks the same whichever font the
-// browser picks.
 
 const W = 274;
 const H = 445;
@@ -146,13 +135,16 @@ export function idCardBackSvg(user = {}) {
     <path d="${INDIA_PATH}" fill="${ORANGE}"/>
     ${pins}
 
+    <!-- Lanyard slot (matches front side) -->
+    <rect x="${W / 2 - 24}" y="12" width="48" height="9" rx="4.5" fill="#ffffff"/>
+
     <!-- Logo -->
-    ${logoB(57, 14, 0.7)}
-    <text x="72" y="32" font-size="21.5" font-weight="700" fill="${ORANGE}" textLength="55" lengthAdjust="spacingAndGlyphs">harat</text>
-    ${logoB(132, 14, 0.7)}
-    <text x="147" y="32" font-size="21.5" font-weight="700" fill="${ORANGE}" textLength="72" lengthAdjust="spacingAndGlyphs">izMart</text>
-    <path d="M57,41H86M190,41H219" stroke="#f3b26b" stroke-width="0.5"/>
-    <text x="137" y="43" text-anchor="middle" font-size="6.6" font-weight="500" fill="#f3b26b" textLength="98" lengthAdjust="spacingAndGlyphs">EMPOWERING BUSINESSES</text>
+    ${logoB(57, 23, 0.7)}
+    <text x="72" y="41" font-size="21.5" font-weight="700" fill="${ORANGE}" textLength="55" lengthAdjust="spacingAndGlyphs">harat</text>
+    ${logoB(132, 23, 0.7)}
+    <text x="147" y="41" font-size="21.5" font-weight="700" fill="${ORANGE}" textLength="72" lengthAdjust="spacingAndGlyphs">izMart</text>
+    <path d="M57,50H86M190,50H219" stroke="#f3b26b" stroke-width="0.5"/>
+    <text x="137" y="52" text-anchor="middle" font-size="6.6" font-weight="500" fill="#f3b26b" textLength="98" lengthAdjust="spacingAndGlyphs">EMPOWERING BUSINESSES</text>
 
     <!-- Contact -->
     <!-- 1. The employee: own number and emergency number, side by side -->

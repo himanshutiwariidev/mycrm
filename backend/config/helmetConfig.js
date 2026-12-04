@@ -1,8 +1,4 @@
-// Helmet security header configuration.
-// CSP is disabled because the React frontend uses Google Fonts CDN, inline
-// Vite-injected styles, and SVG-based charts — enabling a strict CSP would
-// require a large allow-list that still risks breaking the UI.  All other
-// protective headers are enabled.
+
 const helmetConfig = {
   // Disabled — requires large frontend allow-list
   contentSecurityPolicy: false,

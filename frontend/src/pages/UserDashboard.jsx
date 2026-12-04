@@ -19,6 +19,7 @@ import {
 import { resolveDeliverableVisual } from "../config/serviceVisuals";
 import { formatDeliverableAmount } from "../config/deliverableUnits";
 import MonthFilter from "../components/MonthFilter";
+import { paletteColor } from "../utils/navColors";
 import { currentMonthKey, monthLabel, monthsForTasks, proofPeriod, taskMonthView } from "../utils/taskPeriods";
 import { ProofButton, ProofDialog, proofsForTaskItem, useDeliverableProofs } from "../components/DeliverableProofs";
 import { ClientReportsDialog } from "../components/ClientMonthlyReports";
@@ -470,8 +471,9 @@ await API.patch(
             <div style={{ fontSize: 10, color: SB.muted, letterSpacing: ".14em", textTransform: "uppercase", fontWeight: 700, padding: "4px 12px 10px" }}>
               NAVIGATION
             </div>
-            {TABS.map(({ id, label, Icon }) => {
+            {TABS.map(({ id, label, Icon }, i) => {
               const active = tab === id;
+              const iconColor = paletteColor(i);
               return (
                 <button key={id} className={`nav-btn${active ? " nav-active" : ""}`} onClick={() => setTab(id)} style={{
                   display: "flex", alignItems: "center", gap: 10, width: "100%",
@@ -481,7 +483,7 @@ await API.patch(
                   fontWeight: active ? 600 : 400, fontSize: 13.5,
                   borderLeft: `3px solid ${active ? T.brand : "transparent"}`,
                 }}>
-                  <Icon size={16} strokeWidth={active ? 2.4 : 2} color={active ? brighten(T.brand) : brighten("#94a3b8")} />
+                  <Icon size={17} strokeWidth={2.2} color={iconColor} style={{ flexShrink: 0, filter: `drop-shadow(0 0 5px ${iconColor})` }} />
                   {label}
                   {active && <div style={{ marginLeft: "auto", width: 6, height: 6, borderRadius: "50%", background: T.brand, flexShrink: 0 }} />}
                 </button>

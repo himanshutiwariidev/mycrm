@@ -5,6 +5,7 @@ import {
   Trash2, UserPlus, Users, FileText,
 } from "lucide-react";
 import cybertrickLogo from "../../assets/cybertrick.png";
+import { getWhiteCybertricksLogoUrl } from "../../utils/cybertricksWhiteLogo";
 import { idCardBackSvg } from "../../utils/idCardBackSvg";
 import { Modal, T } from "./shared";
 import { uploadedFileUrl } from "../../utils/uploads";
@@ -131,6 +132,13 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
   const [flippedIds, setFlippedIds] = useState({});
   const [downloadTarget, setDownloadTarget] = useState(null);
   const [downloadingFormat, setDownloadingFormat] = useState(null);
+  const [whiteLogoUrl, setWhiteLogoUrl] = useState(cybertrickLogo);
+
+  useEffect(() => {
+    let active = true;
+    getWhiteCybertricksLogoUrl().then((url) => { if (active && url) setWhiteLogoUrl(url); });
+    return () => { active = false; };
+  }, []);
 
   const toggleFlip = (id) => setFlippedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   const handleDownload = (user) => setDownloadTarget(user);
@@ -254,23 +262,23 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
                 <div className="cm-id-inner">
                   {/* Front Side */}
                   <div className="cm-id-face cm-id-front">
-                    <svg className="cm-id-ribbon" viewBox="0 0 140 108" aria-hidden="true">
+                    {/* Deep-navy curved header with golden/orange wave swoosh */}
+                    <svg className="cm-id-header-bg" viewBox="0 0 274 176" preserveAspectRatio="none" aria-hidden="true">
                       <defs>
-                        <linearGradient id={`cmRibbonOrange-${user._id}`} x1="0" y1="1" x2="1" y2="0">
-                          <stop offset="0%" stopColor="#e8590c" />
-                          <stop offset="55%" stopColor="#f7931e" />
-                          <stop offset="100%" stopColor="#fbb040" />
+                        <linearGradient id={`cmHdrGold-${user._id}`} x1="0" y1="1" x2="1" y2="0">
+                          <stop offset="0%" stopColor="#d97706" />
+                          <stop offset="45%" stopColor="#f59e0b" />
+                          <stop offset="75%" stopColor="#fde047" />
+                          <stop offset="100%" stopColor="#f7931e" />
                         </linearGradient>
-                        <linearGradient id={`cmRibbonBlue-${user._id}`} x1="0" y1="0" x2="1" y2="1">
-                          <stop offset="0%" stopColor="#0a2348" />
-                          <stop offset="100%" stopColor="#0d2b55" />
+                        <linearGradient id={`cmHdrNavy-${user._id}`} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#0d2b55" />
+                          <stop offset="100%" stopColor="#0a2348" />
                         </linearGradient>
                       </defs>
-                      <path d="M0,0 L130,0 C82,22 34,54 0,104 Z" fill={`url(#cmRibbonOrange-${user._id})`} />
-                      <path d="M0,0 L94,0 C58,20 26,48 0,88 Z" fill={`url(#cmRibbonBlue-${user._id})`} />
+                      <path d="M0,0 L274,0 L274,98 Q205,126 135,128 Q58,130 0,164 Z" fill={`url(#cmHdrGold-${user._id})`} />
+                      <path d="M0,0 L274,0 L274,76 Q218,120 135,122 Q58,124 0,152 Z" fill={`url(#cmHdrNavy-${user._id})`} />
                     </svg>
-
-                    <img src={cybertrickLogo} alt="" aria-hidden="true" className="cm-id-watermark" />
 
                     <div className="cm-id-top-bar">
                       <div className="cm-id-slot" />
@@ -300,7 +308,7 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
                     </div>
 
                     <div className="cm-id-logo-wrap">
-                      <img src={cybertrickLogo} alt="Cybertricks Media Pvt Ltd" className="cm-id-logo" />
+                      <img src={whiteLogoUrl} alt="Cybertricks Media Pvt Ltd" className="cm-id-logo" />
                     </div>
 
                     <div className="cm-id-photo-wrap">
@@ -312,9 +320,11 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
                       {user.isActive === false && <span className="cm-id-inactive-dot" title="Inactive" aria-label="Inactive" />}
                     </div>
                     <div className="cm-id-pill-wrap">
+                      <span className="cm-id-pill-line" />
                       <span className="cm-id-pill" title={user.designation || roleLabel(user.role)}>
                         {user.designation || roleLabel(user.role)}
                       </span>
+                      <span className="cm-id-pill-line" />
                     </div>
 
                     <div className="cm-id-divider" />
@@ -341,6 +351,7 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
 
                       <div className="cm-id-item cm-id-email">
                         <span className="cm-id-circle"><Mail size={14} strokeWidth={2.1} /></span>
+                        <span className="cm-id-email-divider" />
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div className="cm-id-label">Email ID</div>
                           <div className="cm-id-value" title={user.email}>{user.email}</div>
@@ -349,7 +360,26 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
                     </div>
 
                     <div className="cm-id-footer">
-                      <Globe size={14} strokeWidth={2} />
+                      <svg className="cm-id-footer-wave" viewBox="0 0 274 56" preserveAspectRatio="none" aria-hidden="true">
+                        <defs>
+                          <linearGradient id={`cmFtrGold-${user._id}`} x1="0" y1="0.8" x2="1" y2="0.2">
+                            <stop offset="0%" stopColor="#f7931e" />
+                            <stop offset="25%" stopColor="#fbbf24" />
+                            <stop offset="50%" stopColor="#fde047" />
+                            <stop offset="75%" stopColor="#f59e0b" />
+                            <stop offset="100%" stopColor="#f7931e" />
+                          </linearGradient>
+                          <linearGradient id={`cmFtrNavy-${user._id}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#0d2b55" />
+                            <stop offset="100%" stopColor="#0a2348" />
+                          </linearGradient>
+                        </defs>
+                        {/* Smooth silk-ribbon golden wave: wider sweeping wings on left & right */}
+                        <path d="M0,56 L0,40 C28,12 72,15 137,16 C202,17 244,14 274,0 L274,56 Z" fill={`url(#cmFtrGold-${user._id})`} />
+                        {/* Deep navy foreground wave with smooth S-curve */}
+                        <path d="M0,56 L0,49 C26,18 74,18 137,19 C200,20 244,18 274,8 L274,56 Z" fill={`url(#cmFtrNavy-${user._id})`} />
+                      </svg>
+                      <Globe size={14} strokeWidth={2} color="#f59e0b" />
                       <span style={{ opacity: 0.45 }}>|</span>
                       <span>www.cybertricksmedia.com</span>
                     </div>

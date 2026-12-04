@@ -79,15 +79,16 @@
   border-left-color: #f7931e;
 }
 
+/* Colourful icon, no background chip — the colour comes from the layout (one per item). */
 .rpl-nav-icon {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
+  width: 22px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: rgba(247, 147, 30, 0.2);
-  color: #fbbf72;
+}
+
+.rpl-nav-icon svg {
+  filter: drop-shadow(0 0 5px var(--icon-glow, rgba(247, 147, 30, 0.6)));
 }
 
 .rpl-nav-dot {
