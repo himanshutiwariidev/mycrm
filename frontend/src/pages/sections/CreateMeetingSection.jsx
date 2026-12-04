@@ -2,7 +2,7 @@ import React from "react";
 import { CalendarClock, MapPin, Plus, Users } from "lucide-react";
 import { FieldIcon, FormField, T, baseInp, baseInpNoIcon } from "./shared";
 
-export default function CreateMeetingSection({ meetingForm, setMeetingForm, handleCreateMeeting }) {
+export default function CreateMeetingSection({ meetingForm, setMeetingForm, handleCreateMeeting, busy = false }) {
   return (
     <div className="fade-up" style={{ maxWidth: 620 }}>
       <div style={{ marginBottom: 26 }}>
@@ -28,8 +28,8 @@ export default function CreateMeetingSection({ meetingForm, setMeetingForm, hand
               <textarea className="inp" style={{ ...baseInpNoIcon, minHeight: 96 }} placeholder="Optional agenda or notes…" value={meetingForm.description} onChange={e => setMeetingForm({ ...meetingForm, description: e.target.value })} />
             </FormField>
           </div>
-          <button className="pri-btn" type="submit" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 11, padding: "13px", fontSize: 14, fontWeight: 700, fontFamily: "'Syne', sans-serif", letterSpacing: ".03em" }}>
-            <Plus size={16} strokeWidth={2.5} /> Schedule Meeting
+          <button className="pri-btn" type="submit" disabled={busy} aria-busy={busy} style={{ opacity: busy ? 0.7 : 1, cursor: busy ? "wait" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 11, padding: "13px", fontSize: 14, fontWeight: 700, fontFamily: "'Syne', sans-serif", letterSpacing: ".03em" }}>
+            <Plus size={16} strokeWidth={2.5} /> {busy ? "Scheduling Meeting…" : "Schedule Meeting"}
           </button>
         </form>
       </div>

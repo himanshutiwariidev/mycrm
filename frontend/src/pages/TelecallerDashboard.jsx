@@ -1,8 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { LayoutDashboard, Users, History, CalendarCheck } from "lucide-react";
+import { LayoutDashboard, Users, History, CalendarCheck, NotebookPen, Wallet } from "lucide-react";
 import API from "../services/api";
 import RolePanelLayout from "../components/RolePanelLayout";
+import EmployeeHome from "../components/EmployeeHome";
+import MySalarySlips from "../components/MySalarySlips";
+import MyDailyReport from "../components/MyDailyReport";
 import TelecallerOverview from "./telecaller/TelecallerOverview";
 import LeadsSection from "./telecaller/LeadsSection";
 import CallHistorySection from "./telecaller/CallHistorySection";
@@ -12,10 +15,19 @@ import LogCallModal from "./telecaller/LogCallModal";
 import "./SalesDashboard.css";
 
 const VIEWS = [
-  { id: "overview", label: "Overview", Icon: LayoutDashboard },
-  { id: "leads", label: "Leads", Icon: Users },
-  { id: "calls", label: "Call History", Icon: History },
-  { id: "meetings", label: "Meetings", Icon: CalendarCheck },
+  { id: "overview", label: "Overview", Icon: LayoutDashboard, section: "overview", color: "#7c3aed" },
+  { id: "leads", label: "Leads", Icon: Users, section: "calling", color: "#2563eb" },
+  { id: "calls", label: "Call History", Icon: History, section: "calling", color: "#0891b2" },
+  { id: "meetings", label: "Meetings", Icon: CalendarCheck, section: "calling", color: "#f7931e" },
+  { id: "daily", label: "Daily Report", Icon: NotebookPen, section: "me", color: "#0891b2" },
+  { id: "salary", label: "Salary", Icon: Wallet, section: "me", color: "#16a34a" },
+];
+
+// Sidebar groups for the views above.
+const SECTIONS = [
+  { key: "overview", label: "Overview", collapsible: false },
+  { key: "calling", label: "Calling" },
+  { key: "me", label: "My Space" },
 ];
 
 /**
@@ -45,13 +57,16 @@ export default function TelecallerDashboard() {
   const shared = { refreshKey, onLogCall: setCallLead, onAddLead: () => setLeadForm({}), onEditLead: setLeadForm };
 
   return (
-    <RolePanelLayout roleLabel="Telecaller" views={VIEWS} view={view} onSelect={(id) => go(id)} onLogout={logout}>
+    <RolePanelLayout roleLabel="Telecaller" views={VIEWS} sections={SECTIONS} view={view} onSelect={(id) => go(id)} onLogout={logout}>
 
       <main className="sales-overview">
+        {view === "overview" && <EmployeeHome onOpenDailyReport={() => go("daily")} />}
         {view === "overview" && <TelecallerOverview {...shared} userName={userName} onOpenLeads={(filter) => go("leads", { filter })} />}
         {view === "leads" && <LeadsSection {...shared} initialFilter={leadFilter} />}
         {view === "calls" && <CallHistorySection refreshKey={refreshKey} />}
         {view === "meetings" && <BookedMeetingsSection refreshKey={refreshKey} />}
+        {view === "daily" && <MyDailyReport />}
+        {view === "salary" && <MySalarySlips />}
       </main>
 
       {callLead && <LogCallModal lead={callLead} onClose={() => setCallLead(null)} onLogged={() => { setCallLead(null); refresh(); }} />}

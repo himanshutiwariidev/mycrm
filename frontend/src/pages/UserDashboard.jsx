@@ -6,7 +6,7 @@ import {
   Clock, TrendingUp, Calendar, User, Shield, X,
   AlertCircle, CheckCheck, ListTodo, ChevronDown,
   CalendarDays, XCircle, Hourglass, FileText, Send,
-  Briefcase, CalendarClock, FileBarChart2, Menu,
+  Briefcase, CalendarClock, FileBarChart2, Menu, NotebookPen,
 } from "lucide-react";
 import logo from "../assets/logo.png";
 import { getAllClients, getWorkProgress } from "../services/clientApi";
@@ -20,6 +20,9 @@ import { resolveDeliverableVisual } from "../config/serviceVisuals";
 import { formatDeliverableAmount } from "../config/deliverableUnits";
 import MonthFilter from "../components/MonthFilter";
 import { paletteColor } from "../utils/navColors";
+import EmployeeHome from "../components/EmployeeHome";
+import MySalarySlips from "../components/MySalarySlips";
+import MyDailyReport from "../components/MyDailyReport";
 import { currentMonthKey, monthLabel, monthsForTasks, proofPeriod, taskMonthView } from "../utils/taskPeriods";
 import { ProofButton, ProofDialog, proofsForTaskItem, useDeliverableProofs } from "../components/DeliverableProofs";
 import { ClientReportsDialog } from "../components/ClientMonthlyReports";
@@ -96,27 +99,25 @@ const LEAVE_STATUS = {
 };
 
 const PIE_COLORS = ["#16a34a", "#d97706", "#64748b"];
-const fmtCurrency = (value) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 2,
-  }).format(Number(value) || 0);
 
 // ─── KpiCard ──────────────────────────────────────────────────────────────────
-function KpiCard({ Icon, label, value, color, bgColor, sub }) {
+function KpiCard({ Icon, label, value, color, sub }) {
   return (
+    // Flat white card with a coloured icon chip (no tinted / gradient background).
     <div style={{
-      minWidth: 0, borderRadius: 18, padding: "18px 18px 20px",
-      background: bgColor, border: "none",
-      boxShadow: "0 1px 2px rgba(0,0,0,.02)",
+      minWidth: 0, borderRadius: 16, padding: "16px 18px",
+      background: "#fff", border: `1px solid ${T.border}`,
+      boxShadow: "0 1px 2px rgba(15,23,42,.04)",
+      display: "flex", alignItems: "center", gap: 14,
     }}>
-      <div style={{ width: 44, height: 44, borderRadius: 13, flexShrink: 0, background: `${color}26`, display: "grid", placeItems: "center", marginBottom: 14 }}>
+      <div style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0, background: `${color}14`, display: "grid", placeItems: "center" }}>
         <Icon size={19} color={color} strokeWidth={2} />
       </div>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color, marginBottom: 5, whiteSpace: "nowrap" }}>{label}</div>
-      <div style={{ fontSize: 20, fontWeight: 700, color: T.textPrimary, lineHeight: 1.1, fontFamily: "'Inter', sans-serif", whiteSpace: "nowrap" }}>{value}</div>
-      {sub && <div style={{ fontSize: 10.5, color, marginTop: 5, fontWeight: 600 }}>{sub}</div>}
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 12, fontWeight: 600, color: T.textMuted, whiteSpace: "nowrap" }}>{label}</div>
+        <div style={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, lineHeight: 1.15, fontFamily: "'Inter', sans-serif", whiteSpace: "nowrap" }}>{value}</div>
+        {sub && <div style={{ fontSize: 11, color, marginTop: 2, fontWeight: 600, whiteSpace: "nowrap" }}>{sub}</div>}
+      </div>
     </div>
   );
 }
@@ -237,7 +238,6 @@ function StatusSelect({ value, onChange }) {
 export default function UserDashboard() {
   const navigate = useNavigate();
   const [tasks, setTasks]   = useState([]);
-  const [salarySlips, setSalarySlips] = useState([]);
   // ?tab=clients (etc.) opens that section — "Back to Clients" from a client page lands here.
   const [tab, setTab]       = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("tab");
@@ -273,11 +273,6 @@ export default function UserDashboard() {
     catch { showToast("Failed to fetch tasks", false); }
   };
 
-  const fetchSalarySlips = async () => {
-    try { const { data } = await API.get("/salary/my-slips"); setSalarySlips(data); }
-    catch { showToast("Failed to fetch salary slips", false); }
-  };
-
   const fetchLeaves = async () => {
     try { const { data } = await API.get("/leaves/my"); setLeaves(Array.isArray(data) ? data : []); }
     catch { showToast("Failed to fetch leave requests", false); }
@@ -306,7 +301,7 @@ export default function UserDashboard() {
     }
   };
 
-  useEffect(() => { fetchTasks(); fetchSalarySlips(); fetchLeaves(); fetchAssignedClients(); }, []);
+  useEffect(() => { fetchTasks(); fetchLeaves(); fetchAssignedClients(); }, []);
 
   const handleApplyLeave = async (e) => {
     e.preventDefault();
@@ -410,6 +405,7 @@ await API.patch(
     { id: "tasks",     label: "My Tasks",    Icon: ClipboardList   },
     { id: "leave",     label: "Apply Leave", Icon: CalendarDays    },
     { id: "salary",    label: "Salary",      Icon: Shield          },
+    { id: "daily",     label: "Daily Report", Icon: NotebookPen    },
   ];
 
   const currentLabel = TABS.find(t => t.id === tab)?.label || "Dashboard";
@@ -511,7 +507,7 @@ await API.patch(
                   <span style={{ fontWeight: 700, color: brighten(T.green) }}>{completionRate}%</span>
                 </div>
                 <div style={{ height: 6, background: "rgba(255,255,255,0.08)", borderRadius: 99, overflow: "hidden" }}>
-                  <div style={{ height: "100%", width: `${completionRate}%`, borderRadius: 99, background: "linear-gradient(90deg, #f7931e, #16a34a)", transition: "width .6s cubic-bezier(.22,1,.36,1)" }} />
+                  <div style={{ height: "100%", width: `${completionRate}%`, borderRadius: 99, background: "#16a34a", transition: "width .6s cubic-bezier(.22,1,.36,1)" }} />
                 </div>
               </div>
             </div>
@@ -540,7 +536,7 @@ await API.patch(
 
             {/* user avatar */}
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ width: 36, height: 36, borderRadius: "50%", background: "linear-gradient(135deg, #f7931e, #e8590c)", display: "grid", placeItems: "center", boxShadow: "0 2px 10px rgba(245,158,11,.3)", fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 13, color: "#fff" }}>
+              <div style={{ width: 36, height: 36, borderRadius: "50%", background: "#f7931e", display: "grid", placeItems: "center", fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 13, color: "#fff" }}>
                 {userInitials}
               </div>
               <div>
@@ -556,17 +552,25 @@ await API.patch(
             {tab === "dashboard" && (
               <div className="fade-up">
 
+                {/* Greeting, ID card and profile details */}
+                <EmployeeHome onOpenDailyReport={() => setTab("daily")} />
+
+                <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, margin: "4px 0 12px" }}>
+                  <div style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 16, color: T.textPrimary }}>My Work</div>
+                  <div style={{ fontSize: 12.5, color: T.textMuted }}>Tasks assigned to you</div>
+                </div>
+
                 {/* KPI row */}
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 14, marginBottom: 26 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 14, marginBottom: 18 }}>
                   <KpiCard Icon={ListTodo}   label="Total Tasks"  value={total}  color="#f7931e" bgColor="#fff4e6" />
                   <KpiCard Icon={CheckCheck} label="Completed"    value={done}   color={T.green}  bgColor={T.greenBg}  sub={`${completionRate}% rate`} />
                   <KpiCard Icon={TrendingUp} label="In Progress"  value={inProg} color={T.yellow} bgColor={T.yellowBg} />
                   <KpiCard Icon={Clock}      label="Pending"      value={pend}   color={T.slate}  bgColor={T.slateBg}  />
-                  <KpiCard Icon={AlertCircle} label="Overdue"     value={overdue} color={T.red}   bgColor={T.redBg}    sub={overdue ? "Needs attention" : "All on track"} />
+                  <KpiCard Icon={AlertCircle} label="Overdue"     value={overdue} color={overdue ? T.red : T.green} bgColor={T.redBg}    sub={overdue ? "Needs attention" : "All on track"} />
                 </div>
 
                 {/* charts row */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginBottom: 18 }}>
+                <div className="pc-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginBottom: 18 }}>
 
                   {/* Status Pie */}
                   <ChartCard title="Task Status Breakdown" subtitle="Your tasks by current status">
@@ -968,83 +972,10 @@ await API.patch(
               </div>
             )}
 
+            {tab === "daily" && <MyDailyReport />}
+
             {/* ══ SALARY ═════════════════════════════════════════════════════ */}
-            {tab === "salary" && (
-              <div className="fade-up">
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-                  <div>
-                    <h2 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 19, color: T.textPrimary }}>Salary Slips</h2>
-                    <p style={{ fontSize: 12.5, color: T.textMuted, marginTop: 3 }}>View the salary slips emailed by your admin.</p>
-                  </div>
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: T.brand, background: T.brandLight, border: `1px solid ${T.brandMid}`, borderRadius: 999, padding: "8px 12px" }}>
-                    {salarySlips.length} slip{salarySlips.length !== 1 ? "s" : ""}
-                  </div>
-                </div>
-
-                {salarySlips.length === 0 ? (
-                  <div style={{ textAlign: "center", padding: "80px 0" }}>
-                    <Shield size={48} strokeWidth={1} color={T.textMuted} style={{ margin: "0 auto 16px", display: "block" }} />
-                    <p style={{ fontFamily: "'Syne', sans-serif", fontSize: 17, color: T.textSecondary }}>No salary slips yet</p>
-                    <p style={{ fontSize: 13, color: T.textMuted, marginTop: 6 }}>Your paid salary slips will appear here after admin sends them.</p>
-                  </div>
-                ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                    {salarySlips.map((slip, i) => {
-                      const totalAllowances = (Number(slip.homeAllowance) || 0) + (Number(slip.travelAllowance) || 0) + (Number(slip.otherAllowance) || 0);
-                      const totalDeductions = (Number(slip.pf) || 0) + (Number(slip.deductions) || 0);
-
-                      return (
-                        <div key={slip._id} className="task-card card-in" style={{ background: T.card, border: `1.5px solid ${T.border}`, borderRadius: 18, padding: "22px", animationDelay: `${i * 35}ms`, boxShadow: "0 1px 3px rgba(0,0,0,.04)" }}>
-                          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, marginBottom: 16 }}>
-                            <div>
-                              <div style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 18, color: T.textPrimary }}>{slip.salaryMonth}</div>
-                              <div style={{ fontSize: 12.5, color: T.textMuted, marginTop: 4 }}>Slip No: {slip.slipNumber}</div>
-                            </div>
-                            <span style={{ fontSize: 11, fontWeight: 700, padding: "6px 10px", borderRadius: 999, color: T.green, background: T.greenBg, border: `1px solid ${T.greenBorder}` }}>
-                              Paid on {new Date(slip.paidAt || slip.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                            </span>
-                          </div>
-
-                          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
-                            <div style={{ background: T.bg, border: `1px solid ${T.borderLight}`, borderRadius: 12, padding: "14px 12px" }}>
-                              <div style={{ fontSize: 10.5, color: T.textMuted, textTransform: "uppercase", letterSpacing: ".08em", fontWeight: 700 }}>Basic</div>
-                              <div style={{ fontSize: 18, fontWeight: 700, color: T.textPrimary, marginTop: 8, fontFamily: "'Syne', sans-serif" }}>{fmtCurrency(slip.basicSalary)}</div>
-                            </div>
-                            <div style={{ background: T.greenBg, border: `1px solid ${T.greenBorder}`, borderRadius: 12, padding: "14px 12px" }}>
-                              <div style={{ fontSize: 10.5, color: T.green, textTransform: "uppercase", letterSpacing: ".08em", fontWeight: 700 }}>Allowances</div>
-                              <div style={{ fontSize: 18, fontWeight: 700, color: T.green, marginTop: 8, fontFamily: "'Syne', sans-serif" }}>{fmtCurrency(totalAllowances)}</div>
-                            </div>
-                            <div style={{ background: T.redBg, border: `1px solid ${T.redBorder}`, borderRadius: 12, padding: "14px 12px" }}>
-                              <div style={{ fontSize: 10.5, color: T.red, textTransform: "uppercase", letterSpacing: ".08em", fontWeight: 700 }}>Deductions</div>
-                              <div style={{ fontSize: 18, fontWeight: 700, color: T.red, marginTop: 8, fontFamily: "'Syne', sans-serif" }}>{fmtCurrency(totalDeductions)}</div>
-                            </div>
-                            <div style={{ background: T.brandLight, border: `1px solid ${T.brandMid}`, borderRadius: 12, padding: "14px 12px" }}>
-                              <div style={{ fontSize: 10.5, color: T.brand, textTransform: "uppercase", letterSpacing: ".08em", fontWeight: 700 }}>In Hand</div>
-                              <div style={{ fontSize: 18, fontWeight: 700, color: T.brand, marginTop: 8, fontFamily: "'Syne', sans-serif" }}>{fmtCurrency(slip.inHand)}</div>
-                            </div>
-                          </div>
-
-                          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 10 }}>
-                            {[
-                              { label: "Home", value: fmtCurrency(slip.homeAllowance) },
-                              { label: "Travel", value: fmtCurrency(slip.travelAllowance) },
-                              { label: "Other", value: fmtCurrency(slip.otherAllowance) },
-                              { label: "PF", value: fmtCurrency(slip.pf) },
-                              { label: "Leaves", value: Number(slip.leaves) || 0 },
-                            ].map((item) => (
-                              <div key={item.label} style={{ background: "#fff", border: `1px solid ${T.borderLight}`, borderRadius: 12, padding: "12px" }}>
-                                <div style={{ fontSize: 10.5, color: T.textMuted, textTransform: "uppercase", letterSpacing: ".08em", fontWeight: 700 }}>{item.label}</div>
-                                <div style={{ fontSize: 14, fontWeight: 700, color: T.textPrimary, marginTop: 7 }}>{item.value}</div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
+            {tab === "salary" && <MySalarySlips />}
 
             {/* ══ MY CLIENTS ═════════════════════════════════════════════════ */}
             {tab === "clients" && (

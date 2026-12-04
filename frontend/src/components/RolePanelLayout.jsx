@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { LogOut, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import logo from "../assets/logo.png";
-import { paletteColor } from "../utils/navColors";
+import { NAV_PALETTE } from "../utils/navColors";
+import SaasSidebar from "./SaasSidebar";
 import "./RolePanelLayout.css";
 
 /**
@@ -9,43 +10,34 @@ import "./RolePanelLayout.css";
  * panels — the same dark left sidebar as the super admin dashboard. On phones
  * the sidebar becomes a ☰ drawer (styles/mobile.css: .m-sidebar etc.).
  *
- * views: [{ id, label, Icon }]; `view` is the open one; `onSelect(id)` opens another.
+ * views: [{ id, label, Icon, section? }]; sections: [{ key, label, collapsible? }] (optional);
+ * `view` is the open one; `onSelect(id)` opens another. The sidebar is the
+ * same SaaS-style one as the super admin console (components/SaasSidebar).
  */
-export default function RolePanelLayout({ roleLabel, views, view, onSelect, onLogout, children }) {
+export default function RolePanelLayout({ roleLabel, views, sections, view, onSelect, onLogout, children }) {
   const [navOpen, setNavOpen] = useState(false);
   const current = views.find((v) => v.id === view);
   const userName = localStorage.getItem("userName") || roleLabel;
   const initials = userName.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  // Group the views (each may name its `section`); colours by position.
+  const sectionList = (sections && sections.length ? sections : [{ key: "main", label: "Menu", collapsible: false }]);
+  const items = views.map((v, i) => ({ ...v, section: v.section || sectionList[0].key, color: v.color || NAV_PALETTE[i % NAV_PALETTE.length] }));
 
   return (
     <div className="rpl">
       {navOpen && <div className="m-overlay" onClick={() => setNavOpen(false)} />}
-      <aside className={`rpl-sidebar m-sidebar${navOpen ? " is-open" : ""}`}>
-        <div className="rpl-brand">
-          <img src={logo} alt="Bharat Bizmart" />
-        </div>
-        <nav className="rpl-nav" aria-label={`${roleLabel} sections`} onClick={() => setNavOpen(false)}>
-          <div className="rpl-nav-title">Menu</div>
-          {views.map(({ id, label, Icon }, i) => (
-            <button
-              key={id}
-              type="button"
-              className={`rpl-nav-btn${view === id ? " is-active" : ""}`}
-              aria-current={view === id ? "page" : undefined}
-              onClick={() => onSelect(id)}
-            >
-              <span className="rpl-nav-icon" style={{ color: paletteColor(i), "--icon-glow": paletteColor(i) }}><Icon size={17} strokeWidth={2.2} /></span>
-              {label}
-              {view === id && <span className="rpl-nav-dot" />}
-            </button>
-          ))}
-        </nav>
-        <div className="rpl-foot">
-          <button type="button" className="rpl-logout" onClick={onLogout}>
-            <LogOut size={15} strokeWidth={1.8} /> Sign Out
-          </button>
-        </div>
-      </aside>
+      <SaasSidebar
+        logo={logo}
+        sections={sectionList}
+        items={items}
+        activeId={view}
+        onSelect={onSelect}
+        userName={userName}
+        userRole={roleLabel}
+        onLogout={onLogout}
+        open={navOpen}
+        onClose={() => setNavOpen(false)}
+      />
 
       <div className="rpl-content m-content">
         <header className="rpl-topbar m-topbar">

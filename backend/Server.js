@@ -41,6 +41,8 @@ const clientCategoryRoutes = require("./routes/clientCategoryRoutes");
 const targetRoutes = require("./routes/targetRoutes");
 const assetRoutes = require("./routes/assetRoutes");
 const letterRoutes = require("./routes/letterRoutes");
+const dailyReportRoutes = require("./routes/dailyReportRoutes");
+const feedbackRoutes = require("./routes/feedbackRoutes");
 const rechargeRoutes = require("./routes/rechargeRoutes");
 const subscriptionRoutes = require("./routes/subscriptionRoutes");
 
@@ -184,6 +186,8 @@ app.use("/api/client-categories", clientCategoryRoutes);
 app.use("/api/targets", targetRoutes);
 app.use("/api/assets", assetRoutes);
 app.use("/api/letters", letterRoutes);
+app.use("/api/daily-reports", dailyReportRoutes);
+app.use("/api/feedback", feedbackRoutes);
 app.use("/api/recharges", rechargeRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
 

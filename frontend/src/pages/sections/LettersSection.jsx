@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FileText, Mail, Trash2, Eye, Plus, Download } from "lucide-react";
 import API from "../../services/api";
@@ -62,10 +62,22 @@ function LetterModal({ users, initialType, employee, onClose, onIssued }) {
 
   const payload = () => ({ ...form, duesCleared: form.duesCleared });
 
-  const preview = () => openPdf(() => API.post("/letters/preview", payload(), { responseType: "blob" }));
+  // busyRef blocks a second click in the same instant (state updates too late for that).
+  const busyRef = useRef("");
+  const start = (key) => { if (busyRef.current) return false; busyRef.current = key; setBusy(key); return true; };
+  const stop = () => { busyRef.current = ""; setBusy(""); };
+
+  const preview = async () => {
+    if (!start("preview")) return;
+    try {
+      await openPdf(() => API.post("/letters/preview", payload(), { responseType: "blob" }));
+    } finally {
+      stop();
+    }
+  };
   const issue = async (e) => {
     e.preventDefault();
-    setBusy("issue");
+    if (!start("issue")) return;
     try {
       const { data } = await API.post("/letters", payload());
       toast.success(data.message);
@@ -73,7 +85,7 @@ function LetterModal({ users, initialType, employee, onClose, onIssued }) {
     } catch (err) {
       toast.error(err.response?.data?.message || "Couldn't issue the letter");
     } finally {
-      setBusy("");
+      stop();
     }
   };
 
@@ -189,9 +201,9 @@ function LetterModal({ users, initialType, employee, onClose, onIssued }) {
             Email the PDF to {form.email || "the person (add an email)"}
           </label>
           <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" style={btn()} onClick={onClose}>Cancel</button>
-            <button type="button" style={btn()} onClick={preview} data-letter-preview><Eye size={13} /> Preview PDF</button>
-            <button type="submit" style={{ ...btn("navy"), opacity: busy ? 0.6 : 1 }} disabled={Boolean(busy)} data-letter-issue><FileText size={13} /> {busy ? "Issuing…" : "Issue letter"}</button>
+            <button type="button" style={btn()} onClick={onClose} disabled={busy === "issue"}>Cancel</button>
+            <button type="button" style={{ ...btn(), opacity: busy ? 0.6 : 1, cursor: busy ? "wait" : "pointer" }} onClick={preview} disabled={Boolean(busy)} data-letter-preview><Eye size={13} /> {busy === "preview" ? "Opening…" : "Preview PDF"}</button>
+            <button type="submit" style={{ ...btn("navy"), opacity: busy ? 0.6 : 1 }} disabled={Boolean(busy)} data-letter-issue><FileText size={13} /> {busy === "issue" ? (form.sendEmail && form.email ? "Issuing & emailing…" : "Issuing…") : "Issue letter"}</button>
           </div>
         </div>
       </form>

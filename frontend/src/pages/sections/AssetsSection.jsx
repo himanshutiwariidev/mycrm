@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Smartphone, Laptop, CreditCard, Plus, Search, UserCheck, Undo2, History, Pencil, Trash2, RefreshCw, PackageOpen,
@@ -63,10 +63,13 @@ function AssetForm({ type, asset, users, onClose, onSaved }) {
     assignedTo: "", assignedOn: dateInput(asset?.assignedOn),
   });
   const [saving, setSaving] = useState(false);
+  const lock = useRef(false); // stops a double click sending twice
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const submit = async (e) => {
     e.preventDefault();
+    if (lock.current) return;
+    lock.current = true;
     setSaving(true);
     try {
       const payload = { type, name: form.name, identifier: form.identifier, notes: form.notes, ...(type === "sim" ? { operator: form.operator } : {}) };
@@ -78,6 +81,7 @@ function AssetForm({ type, asset, users, onClose, onSaved }) {
     } catch (err) {
       toast.error(err.response?.data?.message || "Couldn't save");
     } finally {
+      lock.current = false;
       setSaving(false);
     }
   };
@@ -133,8 +137,11 @@ function AssignModal({ asset, users, onClose, onSaved }) {
   const [userId, setUserId] = useState("");
   const [date, setDate] = useState(today());
   const [saving, setSaving] = useState(false);
+  const lock = useRef(false); // stops a double click sending twice
   const submit = async (e) => {
     e.preventDefault();
+    if (lock.current) return;
+    lock.current = true;
     setSaving(true);
     try {
       const { data } = await API.put(`/assets/${asset._id}/assign`, { userId, date });
@@ -143,6 +150,7 @@ function AssignModal({ asset, users, onClose, onSaved }) {
     } catch (err) {
       toast.error(err.response?.data?.message || "Couldn't assign");
     } finally {
+      lock.current = false;
       setSaving(false);
     }
   };
@@ -168,8 +176,11 @@ function ReturnModal({ asset, onClose, onSaved }) {
   const [date, setDate] = useState(today());
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const lock = useRef(false); // stops a double click sending twice
   const submit = async (e) => {
     e.preventDefault();
+    if (lock.current) return;
+    lock.current = true;
     setSaving(true);
     try {
       const { data } = await API.put(`/assets/${asset._id}/return`, { date, note });
@@ -178,6 +189,7 @@ function ReturnModal({ asset, onClose, onSaved }) {
     } catch (err) {
       toast.error(err.response?.data?.message || "Couldn't mark returned");
     } finally {
+      lock.current = false;
       setSaving(false);
     }
   };

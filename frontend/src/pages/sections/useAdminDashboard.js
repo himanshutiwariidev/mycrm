@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Briefcase, Building2, CalendarClock, ClipboardList, Clock,
-  FileText, Headset, Laptop, Layers, LayoutDashboard, MapPin, Plus, Receipt, Target, UserPlus, Users, Wifi,
+  FileText, Headset, KeyRound, Laptop, MessageSquareHeart, Layers, LayoutDashboard, NotebookPen, MapPin, Plus, Receipt, Target, UserPlus, Users, Wifi,
 } from "lucide-react";
 import API from "../../services/api";
 
@@ -82,8 +82,8 @@ export default function useAdminDashboard() {
   const [expenseForm, setExpenseForm] = useState({ title: "", category: "Other", amount: "", expenseDate: new Date().toISOString().slice(0, 10), paymentMethod: "Cash", notes: "" });
   const [meetingForm, setMeetingForm] = useState({ title: "", meetingDate: "", location: "", attendees: "", description: "" });
   const [projectForm, setProjectForm] = useState(PROJECT_EMPTY_FORM);
-  const [projectFormTab, setProjectFormTab] = useState("allProjects");
-  const [projectListTab, setProjectListTab] = useState("allProjects");
+  const [projectFormTab, setProjectFormTab] = useState("credentials");
+  const [projectListTab, setProjectListTab] = useState("credentials");
 
   const [editTask, setEditTask] = useState(null);
   const [editTaskForm, setEditTaskForm] = useState({});
@@ -100,6 +100,22 @@ export default function useAdminDashboard() {
   const [payUser, setPayUser] = useState(null);
   const [payingSalary, setPayingSalary] = useState(false);
   const [salaryPaidCount, setSalaryPaidCount] = useState(0); // bumps after a payment so Payroll reloads
+  // Which form is being submitted ("createUser", "createTask"…) — its button
+  // shows "Creating…" and is disabled, and a second click is ignored.
+  const [busy, setBusy] = useState("");
+  const busyRef = useRef("");
+  const guarded = async (key, e, run) => {
+    e?.preventDefault?.();
+    if (busyRef.current) return;
+    busyRef.current = key;
+    setBusy(key);
+    try {
+      await run(e);
+    } finally {
+      busyRef.current = "";
+      setBusy("");
+    }
+  };
   const [salaryForm, setSalaryForm] = useState({
     salaryMonth: new Date().toISOString().slice(0, 7),
     basicSalary: "",
@@ -254,7 +270,8 @@ export default function useAdminDashboard() {
     await API.post(`/users/${userId}/documents`, fd, { headers: { "Content-Type": "multipart/form-data" } });
   };
 
-  const handleCreateUser = async (e) => {
+  const handleCreateUser = (e) => guarded("createUser", e, runCreateUser);
+  const runCreateUser = async (e) => {
     e.preventDefault();
     try {
       const { photoFile, aadharDocFile: _a, panDocFile: _p, otherDocFiles: _o, ...payload } = userForm;
@@ -274,7 +291,8 @@ export default function useAdminDashboard() {
     }
   };
 
-  const handleCreateTask = async (e) => {
+  const handleCreateTask = (e) => guarded("createTask", e, runCreateTask);
+  const runCreateTask = async (e) => {
     e.preventDefault();
     try {
       await API.post("/tasks", taskForm);
@@ -286,7 +304,8 @@ export default function useAdminDashboard() {
     }
   };
 
-  const handleCreateExpense = async (e) => {
+  const handleCreateExpense = (e) => guarded("createExpense", e, runCreateExpense);
+  const runCreateExpense = async (e) => {
     e.preventDefault();
     try {
       await API.post("/expenses", expenseForm);
@@ -311,7 +330,8 @@ export default function useAdminDashboard() {
     }
   };
 
-  const handleCreateMeeting = async (e) => {
+  const handleCreateMeeting = (e) => guarded("createMeeting", e, runCreateMeeting);
+  const runCreateMeeting = async (e) => {
     e.preventDefault();
     try {
       const attendees = meetingForm.attendees
@@ -337,7 +357,8 @@ export default function useAdminDashboard() {
     }
   };
 
-  const handleCreateProject = async (e) => {
+  const handleCreateProject = (e) => guarded("createProject", e, runCreateProject);
+  const runCreateProject = async (e) => {
     e.preventDefault();
     const normalizedCredentials = (projectForm.credentials || [])
       .map(credential => ({
@@ -348,7 +369,7 @@ export default function useAdminDashboard() {
       .filter(credential => credential.credentialType || credential.userId || credential.password);
     const payload = {
       ...projectForm,
-      projectCategory: projectFormTab || projectForm.projectCategory || "allProjects",
+      projectCategory: projectFormTab || projectForm.projectCategory || "credentials",
       credentials: normalizedCredentials,
       credentialType: normalizedCredentials[0]?.credentialType || projectForm.credentialType || "",
       userId: normalizedCredentials[0]?.userId || projectForm.userId || "",
@@ -365,7 +386,7 @@ export default function useAdminDashboard() {
       }
       setEditProject(null);
       setProjectForm(PROJECT_EMPTY_FORM);
-      setProjectFormTab("allProjects");
+      setProjectFormTab("credentials");
       setProjectListTab(payload.projectCategory);
       fetchProjects();
       setTab("projects");
@@ -374,10 +395,12 @@ export default function useAdminDashboard() {
     }
   };
 
-  const openCreateProject = () => {
+  // `category` = the Credentials tab to open the form on ("credentials" / "domainDetails").
+  const openCreateProject = (category) => {
     setEditProject(null);
-    setProjectForm({ ...PROJECT_EMPTY_FORM, projectCategory: "allProjects" });
-    setProjectFormTab("allProjects");
+    const tabId = category === "domainDetails" ? "domainDetails" : "credentials";
+    setProjectForm({ ...PROJECT_EMPTY_FORM, projectCategory: tabId });
+    setProjectFormTab(tabId);
     setTab("createProject");
   };
 
@@ -429,11 +452,11 @@ export default function useAdminDashboard() {
   const cancelProjectForm = () => {
     setEditProject(null);
     setProjectForm(PROJECT_EMPTY_FORM);
-    setProjectFormTab("allProjects");
+    setProjectFormTab("credentials");
     setTab("projects");
   };
 
-  const handleDownloadProjectsCsv = (selectedProjectTab = "allProjects") => {
+  const handleDownloadProjectsCsv = (selectedProjectTab = "credentials") => {
     const getProjectCategory = (project) => {
       if (project.projectCategory && project.projectCategory !== "allProjects") return project.projectCategory;
       if (project.assignTo || project.technology) return "ongoingProjects";
@@ -491,7 +514,8 @@ export default function useAdminDashboard() {
     setEditTaskForm({ title: task.title || "", description: task.description || "", assignedTo: task.assignedTo?._id || task.assignedTo || "", priority: task.priority || "medium", status: task.status || "pending", dueDate: task.dueDate ? task.dueDate.slice(0, 10) : "" });
   };
 
-  const handleUpdateTask = async (e) => {
+  const handleUpdateTask = (e) => guarded("updateTask", e, runUpdateTask);
+  const runUpdateTask = async (e) => {
     e.preventDefault();
     try { await API.put(`/tasks/update-task/${editTask._id}`, editTaskForm); showToast("Task updated successfully"); setEditTask(null); fetchTasks(); }
     catch { showToast("Failed to update task", false); }
@@ -533,7 +557,8 @@ export default function useAdminDashboard() {
     setShowEditPw(false);
   };
 
-  const handleUpdateUser = async (e) => {
+  const handleUpdateUser = (e) => guarded("updateUser", e, runUpdateUser);
+  const runUpdateUser = async (e) => {
     e.preventDefault();
     // Send only what actually changed. Re-sending the untouched name/role made
     // a plain password reset fail whenever the existing name or role didn't
@@ -649,7 +674,8 @@ export default function useAdminDashboard() {
     });
   };
 
-  const handlePaySalary = async (e) => {
+  const handlePaySalary = (e) => guarded("paySalary", e, runPaySalary);
+  const runPaySalary = async (e) => {
     e.preventDefault();
     if (!payUser) return;
 
@@ -777,8 +803,10 @@ export default function useAdminDashboard() {
       { id: "users", label: "Users", Icon: Users, section: "people", color: "#db2777" },
       { id: "attendance", label: "Attendance", Icon: Clock, section: "people", color: "#d97706" },
       { id: "salary", label: "Salary", Icon: Briefcase, section: "people", color: "#9333ea" },
-      { id: "assets", label: "Assets", Icon: Laptop, section: "people", color: "#7c3aed" },
       { id: "letters", label: "Letters", Icon: FileText, section: "people", color: "#2563eb" },
+      { id: "assets", label: "Assets", Icon: Laptop, section: "resources", color: "#7c3aed" },
+      // HR's own daily report (their ID card is on their Dashboard)
+      { id: "myDailyReport", label: "My Daily Report", Icon: NotebookPen, section: "overview", color: "#0891b2" },
       { id: "expenses", label: "Expenses", Icon: Receipt, section: "finance", color: "#16a34a" },
       { id: "recharges", label: "Recharges", Icon: Wifi, section: "finance", color: "#0284c7" },
       { id: "subscriptions", label: "Subscriptions", Icon: Layers, section: "finance", color: "#7c3aed" },
@@ -803,21 +831,25 @@ export default function useAdminDashboard() {
     { id: "meetings", label: "Meetings", Icon: CalendarClock, section: "crm", color: "#f7931e" },
     { id: "targets", label: "Targets", Icon: Target, section: "crm", color: "#f7931e" },
     // Operations
-    { id: "projects", label: "Projects", Icon: Briefcase, section: "operations", color: "#0f766e" },
     { id: "tasks", label: "All Tasks", Icon: ClipboardList, section: "operations", color: "#0891b2" },
+    // Every employee's daily work report — super admin only.
+    { id: "dailyReports", label: "Daily Reports", Icon: NotebookPen, section: "operations", color: "#0891b2" },
+    { id: "feedback", label: "Client Feedback", Icon: MessageSquareHeart, section: "operations", color: "#f59e0b" },
     // People & HR
     { id: "users", label: "All Users", Icon: Users, section: "people", color: "#db2777" },
     { id: "attendance", label: "Attendance", Icon: Clock, section: "people", color: "#d97706" },
     { id: "salary", label: "Salary", Icon: Briefcase, section: "people", color: "#9333ea" },
-    { id: "assets", label: "Assets", Icon: Laptop, section: "people", color: "#7c3aed" },
     { id: "letters", label: "Letters", Icon: FileText, section: "people", color: "#2563eb" },
+    // Assets & Access
+    { id: "assets", label: "Assets", Icon: Laptop, section: "resources", color: "#7c3aed" },
+    { id: "projects", label: "Credentials", Icon: KeyRound, section: "resources", color: "#0f766e" },
     // Finance
     { id: "expenses", label: "Expenses", Icon: Receipt, section: "finance", color: "#16a34a" },
     { id: "recharges", label: "Recharges", Icon: Wifi, section: "finance", color: "#0284c7" },
     { id: "subscriptions", label: "Subscriptions", Icon: Layers, section: "finance", color: "#7c3aed" },
     // Quick Create
     { id: "createTask", label: "New Task", Icon: Plus, section: "actions", color: "#0891b2" },
-    { id: "createProject", label: "New Project", Icon: Plus, section: "actions", color: "#0f766e" },
+    { id: "createProject", label: "New Credential", Icon: Plus, section: "actions", color: "#0f766e" },
     { id: "createExpense", label: "New Expense", Icon: Plus, section: "actions", color: "#16a34a" },
     { id: "createMeeting", label: "New Meeting", Icon: Plus, section: "actions", color: "#f7931e" },
     { id: "createUser", label: "New User", Icon: UserPlus, section: "actions", color: "#db2777" },
@@ -830,8 +862,13 @@ export default function useAdminDashboard() {
   // access and would otherwise silently over-privilege a manager.
   const MANAGER_ENABLED_IDS = new Set(["tasks", "createTask", "users", "createUser"]);
 
+  // A manager's own home (ID card + details) and daily report (the admin-only "Daily Reports" stays disabled for them).
+  const MANAGER_OWN_TABS = [
+    { id: "myHome", label: "My Home", Icon: LayoutDashboard, section: "overview", color: "#7c3aed" },
+    { id: "myDailyReport", label: "My Daily Report", Icon: NotebookPen, section: "overview", color: "#0891b2" },
+  ];
   const TABS = role === "manager"
-    ? ALL_TABS.map((t) => ({ ...t, disabled: !MANAGER_ENABLED_IDS.has(t.id) }))
+    ? [...ALL_TABS.map((t) => ({ ...t, disabled: !MANAGER_ENABLED_IDS.has(t.id) })), ...MANAGER_OWN_TABS]
     : ROLE_TABS[role] || ALL_TABS; // fallback to admin-like access if role is missing/unknown
 
   const currentLabel = TABS.find(t => t.id === tab)?.label || "Dashboard";
@@ -853,7 +890,7 @@ export default function useAdminDashboard() {
     users, tasks, clients, projects, contracts, reminders, expenses, meetings, activityLog, dashboardStats,
     // Never render a section this role can't open — not even for the first
     // paint before the effect above switches to the default.
-    tab: tabAllowed ? tab : defaultTab, setTab, salaryPaidCount, toast, setToast, showPw, setShowPw,
+    tab: tabAllowed ? tab : defaultTab, setTab, salaryPaidCount, busy, toast, setToast, showPw, setShowPw,
     userForm, setUserForm, taskForm, setTaskForm, expenseForm, setExpenseForm, meetingForm, setMeetingForm, projectForm, setProjectForm, projectFormTab, setProjectFormTab, projectListTab, setProjectListTab,
     editTask, setEditTask, editTaskForm, setEditTaskForm,
     editUser, setEditUser, editUserForm, setEditUserForm, editProject, setEditProject, showEditPw, setShowEditPw,

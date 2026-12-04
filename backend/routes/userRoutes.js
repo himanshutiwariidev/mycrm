@@ -4,6 +4,7 @@ const router = express.Router();
 const {
   createUser,
   getAllUsers,
+  getMe,
   getUsersByRole,
   deleteUser,
   updateUser,
@@ -49,6 +50,8 @@ router.post(
 );
 
 router.get("/", authMiddleware, requireRole("admin", "hr", "manager"), getAllUsers);
+// The signed-in user's own profile (for their ID card).
+router.get("/me", authMiddleware, getMe);
 
 // requireRole only gates entry here; the controller further restricts a
 // "sales" caller to role=sales lookups only (see getUsersByRole).

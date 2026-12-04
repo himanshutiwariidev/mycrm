@@ -86,9 +86,10 @@ export const PROJECT_EMPTY_FORM = {
   credentials: [{ credentialType: "", userId: "", password: "" }],
 };
 
+// The "Credentials" section (formerly Projects): only these two tabs are shown.
+// Live / Ongoing projects were removed from the UI — their records stay in the
+// database untouched (PROJECT_TAB_FIELDS still describes them).
 export const PROJECT_TABS = [
-  { id: "allProjects", label: "Live Projects" },
-  { id: "ongoingProjects", label: "Ongoing Projects" },
   { id: "credentials", label: "Credentials" },
   { id: "domainDetails", label: "Domain Details" },
 ];

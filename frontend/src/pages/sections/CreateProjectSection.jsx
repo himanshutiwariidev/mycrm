@@ -6,13 +6,15 @@ export default function CreateProjectSection({
   projectForm,
   setProjectForm,
   handleCreateProject,
+  busy = false,
   cancelProjectForm,
   projectFormTab,
   setProjectFormTab,
   isEditing = false,
 }) {
-  const activeTab = projectFormTab || projectForm.projectCategory || "allProjects";
-  const fields = PROJECT_TAB_FIELDS[activeTab] || PROJECT_TAB_FIELDS.allProjects;
+  const wanted = projectFormTab || projectForm.projectCategory;
+  const activeTab = PROJECT_TABS.some((t) => t.id === wanted) ? wanted : PROJECT_TABS[0].id;
+  const fields = PROJECT_TAB_FIELDS[activeTab] || PROJECT_TAB_FIELDS.credentials;
   const updateProjectFormTab = (tabId) => {
     setProjectFormTab(tabId);
     setProjectForm({
@@ -76,7 +78,7 @@ export default function CreateProjectSection({
             );
           })}
         </div>
-        <h2 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 20, color: T.textPrimary }}>{isEditing ? "Update Project Information" : "Add Project Information"}</h2>
+        <h2 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 20, color: T.textPrimary }}>{isEditing ? "Update Details" : "Add Credentials / Domain Details"}</h2>
         <p style={{ fontSize: 13, color: T.textMuted, marginTop: 4 }}>{isEditing ? "Update project, domain, hosting and credential details." : "Save project, domain, hosting and credential details."}</p>
       </div>
       <div style={{ background: T.card, border: `1.5px solid ${T.border}`, borderRadius: 18, padding: "30px", boxShadow: "0 2px 8px rgba(0,0,0,.05)" }}>
@@ -173,8 +175,8 @@ export default function CreateProjectSection({
           </div>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
             <button type="button" onClick={cancelProjectForm} style={{ padding: "10px 18px", borderRadius: 9, border: `1.5px solid ${T.border}`, background: "#fff", color: T.textSecondary, fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
-            <button className="pri-btn" type="submit" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 11, padding: "11px 20px", fontSize: 14, fontWeight: 700, fontFamily: "'Syne', sans-serif", letterSpacing: ".03em" }}>
-              <Save size={16} strokeWidth={2.5} /> {isEditing ? "Update Project" : "Save Project"}
+            <button className="pri-btn" type="submit" disabled={busy} aria-busy={busy} style={{ opacity: busy ? 0.7 : 1, cursor: busy ? "wait" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 11, padding: "11px 20px", fontSize: 14, fontWeight: 700, fontFamily: "'Syne', sans-serif", letterSpacing: ".03em" }}>
+              <Save size={16} strokeWidth={2.5} /> {busy ? (isEditing ? "Updating Project…" : "Saving Project…") : (isEditing ? "Update Project" : "Save Project")}
             </button>
           </div>
         </form>

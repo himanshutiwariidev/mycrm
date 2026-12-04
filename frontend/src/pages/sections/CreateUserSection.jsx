@@ -7,6 +7,7 @@ export default function CreateUserSection({
   userForm,
   setUserForm,
   handleCreateUser,
+  busy = false,
   showPw,
   setShowPw,
 }) {
@@ -69,8 +70,8 @@ export default function CreateUserSection({
             </FormField>
             <UserProfileFields form={userForm} setForm={setUserForm} />
           </div>
-          <button className="pri-btn" type="submit" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 11, padding: "13px", fontSize: 14, fontWeight: 700, fontFamily: "'Syne', sans-serif", letterSpacing: ".03em" }}>
-            <UserPlus size={16} strokeWidth={2} /> Create User
+          <button className="pri-btn" type="submit" disabled={busy} aria-busy={busy} data-create-user style={{ opacity: busy ? 0.7 : 1, cursor: busy ? "wait" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 11, padding: "13px", fontSize: 14, fontWeight: 700, fontFamily: "'Syne', sans-serif", letterSpacing: ".03em" }}>
+            <UserPlus size={16} strokeWidth={2} /> {busy ? "Creating User…" : "Create User"}
           </button>
         </form>
       </div>

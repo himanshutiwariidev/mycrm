@@ -12,6 +12,7 @@ import SalesDashboard from "./pages/SalesDashboard";
 import TelecallerDashboard from "./pages/TelecallerDashboard";
 import SalesManagerDashboard from "./pages/SalesManagerDashboard";
 import ClientDashboard from "./pages/ClientDashboard";
+import FeedbackPage from "./pages/FeedbackPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ContractBuilderPage from "./features/contract-builder/pages/ContractBuilderPage";
 
@@ -34,6 +35,8 @@ function App() {
             from Login or any nav. Unauthenticated by design: this is the
             entry point used precisely when there's no valid admin session. */}
         <Route path="/system/admin-recovery" element={<AdminRecovery />} />
+        {/* Public client feedback page (link shared in the client's WhatsApp group) — no login */}
+        <Route path="/feedback/:token" element={<FeedbackPage />} />
 
         <Route
           path="/clients/:clientId/contracts/new"

@@ -9,11 +9,6 @@ import { getMyTelecallingStats } from "../../services/telecallingApi";
 import { CALL_OUTCOMES, LEAD_STATUS, MEETING_MODES } from "../../config/telecalling";
 import { KpiTile, SectionCard, Badge, Btn, EmptyState, Avatar, fmtWhen, fmtDuration, isOverdue } from "./teleUi";
 
-const greeting = () => {
-  const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-};
-
 function ChartTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   const get = (k) => payload.find((p) => p.dataKey === k)?.value || 0;
@@ -26,7 +21,7 @@ function ChartTooltip({ active, payload, label }) {
   );
 }
 
-export default function TelecallerOverview({ userName, onLogCall, onAddLead, onOpenLeads, refreshKey }) {
+export default function TelecallerOverview({ onLogCall, onAddLead, onOpenLeads, refreshKey }) {
   const [month, setMonth] = useState(null);
   const [recent, setRecent] = useState(null);
   const [error, setError] = useState("");
@@ -54,7 +49,6 @@ export default function TelecallerOverview({ userName, onLogCall, onAddLead, onO
 
   useEffect(() => { load(); }, [load, refreshKey]);
 
-  const first = (userName || "").replace(/\(.*?\)/g, "").trim().split(" ")[0];
   const outcomes = month?.outcomes || {};
   const totalOutcomes = Object.values(outcomes).reduce((s, n) => s + n, 0);
   const ordered = Object.keys(CALL_OUTCOMES).filter((k) => outcomes[k]).sort((a, b) => outcomes[b] - outcomes[a]);
@@ -63,7 +57,7 @@ export default function TelecallerOverview({ userName, onLogCall, onAddLead, onO
     <div className="tc-page">
       <div className="tc-head">
         <div>
-          <h1>{greeting()}{first ? `, ${first}` : ""}</h1>
+          <h1>My calling day</h1>
           <p>Here&apos;s your calling day at a glance.</p>
         </div>
         <div className="tc-head-actions">

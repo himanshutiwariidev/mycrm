@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Users, CalendarCheck, Building2, MapPin, Headset, Navigation, Target } from "lucide-react";
+import { Users, CalendarCheck, Building2, MapPin, Headset, Navigation, Target, NotebookPen, Wallet } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import API from "../services/api";
 import ClientsPage from "./ClientsPage";
@@ -10,6 +10,9 @@ import TelecallingSection from "./sections/TelecallingSection";
 import SalesVisitsSection from "./sections/SalesVisitsSection";
 import TargetsSection from "./sections/TargetsSection";
 import RolePanelLayout from "../components/RolePanelLayout";
+import EmployeeHome from "../components/EmployeeHome";
+import MyDailyReport from "../components/MyDailyReport";
+import MySalarySlips from "../components/MySalarySlips";
 import "./SalesDashboard.css";
 import "./telecaller/telecaller.css";
 
@@ -17,13 +20,22 @@ import "./telecaller/telecaller.css";
 // meetings telecallers book (which the manager assigns), the telecallers'
 // records (read-only), clients and visits.
 const VIEWS = [
-  { id: "team", label: "Sales Team", Icon: Users },
-  { id: "targets", label: "Targets", Icon: Target },
-  { id: "meetings", label: "Meetings", Icon: CalendarCheck },
-  { id: "telecalling", label: "Telecalling", Icon: Headset },
-  { id: "clients", label: "Clients", Icon: Building2 },
-  { id: "myvisits", label: "My Visit Check-in", Icon: Navigation },
-  { id: "visits", label: "Client Visits", Icon: MapPin },
+  { id: "team", label: "Sales Team", Icon: Users, section: "overview", color: "#7c3aed" },
+  { id: "targets", label: "Targets", Icon: Target, section: "overview", color: "#f7931e" },
+  { id: "meetings", label: "Meetings", Icon: CalendarCheck, section: "crm", color: "#f59e0b" },
+  { id: "telecalling", label: "Telecalling", Icon: Headset, section: "crm", color: "#0891b2" },
+  { id: "clients", label: "Clients", Icon: Building2, section: "crm", color: "#2563eb" },
+  { id: "myvisits", label: "My Visit Check-in", Icon: Navigation, section: "crm", color: "#16a34a" },
+  { id: "visits", label: "Client Visits", Icon: MapPin, section: "crm", color: "#dc2626" },
+  { id: "daily", label: "Daily Report", Icon: NotebookPen, section: "me", color: "#0891b2" },
+  { id: "salary", label: "Salary", Icon: Wallet, section: "me", color: "#16a34a" },
+];
+
+// Sidebar groups for the views above.
+const SECTIONS = [
+  { key: "overview", label: "Overview", collapsible: false },
+  { key: "crm", label: "Sales & CRM" },
+  { key: "me", label: "My Space" },
 ];
 const VIEW_KEY = "salesManagerView";
 
@@ -63,8 +75,13 @@ export default function SalesManagerDashboard() {
   };
 
   return (
-    <RolePanelLayout roleLabel="Sales Manager" views={VIEWS} view={view} onSelect={(id) => setView(id)} onLogout={handleLogout}>
+    <RolePanelLayout roleLabel="Sales Manager" views={VIEWS} sections={SECTIONS} view={view} onSelect={(id) => setView(id)} onLogout={handleLogout}>
 
+      {view === "team" && (
+        <div className="sales-overview" style={{ paddingBottom: 0 }}>
+          <EmployeeHome onOpenDailyReport={() => setView("daily")} />
+        </div>
+      )}
       {view === "team" && (
         <div className="sales-overview">
           <SalesTeamSection onOpenMeetings={() => setView("meetings", { filter: "unassigned" })} />
@@ -98,6 +115,8 @@ export default function SalesManagerDashboard() {
           <ClientVisitsSection />
         </div>
       )}
+      {view === "daily" && <div className="sales-overview"><MyDailyReport /></div>}
+      {view === "salary" && <div className="sales-overview"><MySalarySlips /></div>}
     </RolePanelLayout>
   );
 }

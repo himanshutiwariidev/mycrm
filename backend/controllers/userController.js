@@ -141,6 +141,17 @@ exports.createUser = asyncHandler(async (req, res) => {
 });
 
 // ── GET ALL USERS ───────────────────────────────────────────────────────────
+// ── MY PROFILE ──────────────────────────────────────────────────────────────
+// The signed-in employee's own profile: their ID card details plus their own
+// personal / KYC / bank details (only ever their own record — req.user.id).
+exports.getMe = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user.id)
+    .select("name email role empCode designation department bloodGroup phone emergencyContact photo isActive doj address pan aadhar bankAccount salary")
+    .lean();
+  if (!user) return res.status(404).json({ message: "User not found" });
+  return res.json({ user });
+});
+
 exports.getAllUsers = asyncHandler(async (req, res) => {
   const users = await User.find().select("-password");
   return res.json(users);

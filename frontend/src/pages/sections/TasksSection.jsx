@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight, Briefcase, Calendar, CalendarClock, CheckCircle2, ChevronDown, ClipboardList,
   FileBarChart2, FileText, Filter, MoreVertical, Pencil, Plus, Search, Trash2, User,
@@ -115,28 +115,42 @@ function KebabMenu({ onDelete }) {
   );
 }
 
-function StatCard({ Icon, label, value, sub, color }) {
-  const [hov, setHov] = useState(false);
+// A summary card at the top of All Tasks; clicking it filters the list below.
+function StatCard({ Icon, label, value, sub, color, active, onClick }) {
   return (
-    <div
-      style={{ position: "relative", background: T.card, border: `1.5px solid ${T.border}`, borderRadius: 16, padding: "18px 20px", overflow: "hidden" }}
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className="task-stat"
+      data-task-stat={label}
+      style={{
+        textAlign: "left", fontFamily: "inherit", cursor: "pointer", width: "100%",
+        background: active ? `color-mix(in srgb, ${color} 5%, #fff)` : "#fff",
+        border: `1.5px solid ${active ? color : T.border}`,
+        boxShadow: active ? `0 0 0 3px color-mix(in srgb, ${color} 14%, transparent)` : "0 1px 2px rgba(15,23,42,.04)",
+        borderRadius: 16, padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12,
+        transition: "border-color .15s, box-shadow .15s, transform .15s",
+      }}
     >
-      <div style={{ position: "absolute", top: -30, right: -30, width: 100, height: 100, borderRadius: "50%", background: color, opacity: 0.08, filter: "blur(2px)" }} />
-      <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-        <div style={{ width: 40, height: 40, borderRadius: "50%", background: color, display: "grid", placeItems: "center", flexShrink: 0, boxShadow: `0 4px 12px ${color}55` }}>
-          <Icon size={18} color="#fff" strokeWidth={2} />
-        </div>
-        <span style={{ fontSize: 13, fontWeight: 600, color: T.textSecondary }}>{label}</span>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+          <span style={{ width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center", background: `color-mix(in srgb, ${color} 12%, #fff)`, color, flexShrink: 0 }}>
+            <Icon size={18} strokeWidth={2.1} />
+          </span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: T.textSecondary }}>{label}</span>
+        </span>
+        {active ? (
+          <span style={{ fontSize: 10.5, fontWeight: 700, color, background: `color-mix(in srgb, ${color} 12%, #fff)`, padding: "3px 8px", borderRadius: 99 }}>Showing</span>
+        ) : (
+          <ArrowRight size={15} color={T.textMuted} className="task-stat-arrow" />
+        )}
       </div>
-      <div style={{ position: "relative", fontSize: 26, fontWeight: 700, color: T.textPrimary, fontFamily: "'Syne', sans-serif", lineHeight: 1 }}>{value}</div>
-      <button
-        onMouseEnter={() => setHov(true)}
-        onMouseLeave={() => setHov(false)}
-        style={{ position: "relative", display: "flex", alignItems: "center", gap: 4, marginTop: 8, background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: 11.5, color, fontWeight: 600 }}
-      >
-        {sub} <ArrowRight size={12} strokeWidth={2.4} style={{ transform: hov ? "translateX(2px)" : "none", transition: "transform .15s" }} />
-      </button>
-    </div>
+      <div>
+        <div style={{ fontSize: 28, fontWeight: 700, color: T.textPrimary, fontFamily: "'Inter', sans-serif", lineHeight: 1 }}>{value}</div>
+        <div style={{ fontSize: 12, color: T.textMuted, marginTop: 6 }}>{sub}</div>
+      </div>
+    </button>
   );
 }
 
@@ -432,8 +446,211 @@ function TaskGroup({ icon: Icon, iconColor, iconBg, title, subtitle, tasks, open
   );
 }
 
+// ── Contract tasks, client-wise ─────────────────────────────────────────────
+// One compact row per client; open it to see that client's services (each
+// service stays its own task, so each can be assigned to a different person);
+// open a service to see its full card (deliverables, proof, edit).
+
+const CLIENTS_PER_PAGE = 20;
+const SORTS = [
+  { id: "attention", label: "Needs attention" },
+  { id: "name", label: "Client name (A–Z)" },
+  { id: "services", label: "Most services" },
+];
+
+const serviceTitle = (task) => {
+  const contact = task.clientId?.clientName || "";
+  return contact && task.title?.startsWith(`${contact}: `) ? task.title.slice(contact.length + 2) : task.title;
+};
+
+function ProgressBar({ done, total, color = "#16a34a" }) {
+  const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+      <div style={{ flex: 1, height: 6, borderRadius: 99, background: "#eef1f6", overflow: "hidden", minWidth: 50 }}>
+        <div style={{ width: `${pct}%`, height: "100%", background: pct >= 100 ? "#16a34a" : color, borderRadius: 99 }} />
+      </div>
+      <span style={{ fontSize: 12, fontWeight: 700, color: T.textPrimary, whiteSpace: "nowrap" }}>{done}/{total}</span>
+    </div>
+  );
+}
+
+function ServiceRow({ task, open, onToggle, openEditTask, setDeleteTask }) {
+  const { month } = useContext(ProofsContext);
+  const view = task.deliverables?.length ? taskMonthView(task, month) : null;
+  const sm = statusStyle(task.status);
+  const StatusIcon = sm.Icon;
+  return (
+    <div data-service-row={serviceTitle(task)} style={{ border: `1px solid ${open ? "#fcd9b0" : T.border}`, borderRadius: 12, background: "#fff", overflow: "hidden" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2.2fr) minmax(120px, 1fr) minmax(110px, 1fr) minmax(130px, 1.1fr) auto", gap: 12, alignItems: "center", padding: "11px 14px" }} className="svc-row">
+        <button type="button" onClick={onToggle} style={{ display: "flex", alignItems: "center", gap: 9, border: "none", background: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", textAlign: "left", minWidth: 0 }} aria-expanded={open}>
+          <ChevronDown size={15} color={T.textMuted} style={{ transform: open ? "none" : "rotate(-90deg)", transition: "transform .15s", flexShrink: 0 }} />
+          <span style={{ minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: T.textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{serviceTitle(task)}</span>
+            <span style={{ display: "block", fontSize: 11.5, color: T.textMuted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Contract: {task.contractId?.projectName || "—"}</span>
+          </span>
+        </button>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: task.assignedTo ? T.textPrimary : "#b45309", fontWeight: 600, minWidth: 0 }}>
+          <User size={13} color={task.assignedTo ? T.textMuted : "#d97706"} />
+          <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{task.assignedTo?.name || "Unassigned"}</span>
+        </span>
+        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, fontSize: 11, fontWeight: 600, padding: "4px 9px", borderRadius: 8, color: sm.color, background: sm.bg, border: `1px solid ${sm.border}`, justifySelf: "start" }}>
+          <StatusIcon size={11} strokeWidth={2} />{sm.label}
+        </span>
+        <div style={{ minWidth: 0 }}>
+          {view ? (view.inRange || view.items.some((r) => r.whole) ? <ProgressBar done={view.done} total={view.target} /> : <span style={{ fontSize: 12, color: T.textMuted }}>Not running in {monthLabel(month)}</span>) : <span style={{ fontSize: 12, color: T.textMuted }}>—</span>}
+          {view?.backlogTotal > 0 && <div style={{ fontSize: 11, color: T.red, fontWeight: 600, marginTop: 3 }}>{view.backlogTotal} pending earlier</div>}
+        </div>
+        <button type="button" onClick={() => openEditTask(task)} title={task.assignedTo ? "Edit / reassign" : "Assign"}
+          style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "6px 10px", borderRadius: 8, border: `1px solid ${task.assignedTo ? T.border : "#fcd9b0"}`, background: task.assignedTo ? "#fff" : "#fff8ef", color: task.assignedTo ? T.textSecondary : "#c2410c", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>
+          <Pencil size={12} /> {task.assignedTo ? "Edit" : "Assign"}
+        </button>
+      </div>
+      {open && (
+        <div style={{ padding: "0 12px 12px" }}>
+          <TaskCard task={task} openEditTask={openEditTask} setDeleteTask={setDeleteTask} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ClientTaskGroups({ tasks, openEditTask, setDeleteTask }) {
+  const { month } = useContext(ProofsContext);
+  const [sort, setSort] = useState("attention");
+  const [page, setPage] = useState(1);
+  const [openClients, setOpenClients] = useState({});
+  const [openService, setOpenService] = useState({}); // clientKey -> taskId
+
+  const clients = useMemo(() => {
+    const map = new Map();
+    tasks.forEach((t) => {
+      const key = t.clientId?._id || "no-client";
+      if (!map.has(key)) map.set(key, { key, name: t.clientId?.companyName || t.clientId?.clientName || "No client", contact: t.clientId?.companyName ? t.clientId?.clientName : "", tasks: [] });
+      map.get(key).tasks.push(t);
+    });
+    return [...map.values()].map((c) => {
+      let done = 0; let target = 0; let backlog = 0;
+      c.tasks.forEach((t) => {
+        if (!t.deliverables?.length) return;
+        const v = taskMonthView(t, month);
+        if (v.inRange || v.items.some((r) => r.whole)) { done += v.done; target += v.target; }
+        backlog += v.backlogTotal || 0;
+      });
+      const unassigned = c.tasks.filter((t) => !t.assignedTo).length;
+      const people = [...new Set(c.tasks.map((t) => t.assignedTo?.name).filter(Boolean))];
+      const tasksSorted = [...c.tasks].sort((a, b) => serviceTitle(a).localeCompare(serviceTitle(b)));
+      return { ...c, tasks: tasksSorted, done, target, backlog, unassigned, people, left: Math.max(0, target - done) + backlog };
+    });
+  }, [tasks, month]);
+
+  const sorted = useMemo(() => {
+    const list = [...clients];
+    if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name));
+    else if (sort === "services") list.sort((a, b) => b.tasks.length - a.tasks.length || a.name.localeCompare(b.name));
+    else list.sort((a, b) => (b.unassigned > 0) - (a.unassigned > 0) || b.left - a.left || a.name.localeCompare(b.name));
+    return list;
+  }, [clients, sort]);
+
+  const pages = Math.max(1, Math.ceil(sorted.length / CLIENTS_PER_PAGE));
+  const current = Math.min(page, pages);
+  const pageClients = sorted.slice((current - 1) * CLIENTS_PER_PAGE, current * CLIENTS_PER_PAGE);
+  const totalUnassigned = clients.reduce((n, c) => n + c.unassigned, 0);
+
+  return (
+    <div style={{ marginBottom: 28 }} data-client-groups>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 4, flexWrap: "wrap" }}>
+        <div style={{ width: 34, height: 34, borderRadius: 10, background: "#fff4e6", display: "grid", placeItems: "center", flexShrink: 0 }}>
+          <Briefcase size={16} strokeWidth={2} color="#e8590c" />
+        </div>
+        <h3 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 16, color: T.textPrimary }}>Contract Tasks — by client</h3>
+        <div style={{ flex: 1 }} />
+        {totalUnassigned > 0 && <span style={{ fontSize: 11.5, fontWeight: 700, color: "#b45309", background: "#fffbeb", border: "1px solid #fde68a", padding: "4px 10px", borderRadius: 99 }}>{totalUnassigned} service{totalUnassigned === 1 ? "" : "s"} unassigned</span>}
+        <span style={{ fontSize: 11.5, color: T.textSecondary, fontWeight: 700, background: T.inputBg, padding: "4px 12px", borderRadius: 99 }}>{clients.length} client{clients.length === 1 ? "" : "s"} · {tasks.length} service{tasks.length === 1 ? "" : "s"}</span>
+        <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }} aria-label="Sort clients" data-client-sort
+          style={{ border: `1px solid ${T.border}`, borderRadius: 9, padding: "6px 10px", fontSize: 12.5, fontFamily: "inherit", background: "#fff", color: T.textSecondary }}>
+          {SORTS.map((o) => <option key={o.id} value={o.id}>Sort: {o.label}</option>)}
+        </select>
+      </div>
+      <p style={{ fontSize: 12, color: T.textMuted, marginLeft: 46, marginBottom: 14 }}>Open a client to see its services — each service is a separate task you can assign to a different person.</p>
+
+      {tasks.length === 0 ? (
+        <div style={{ padding: "24px 0", textAlign: "center", fontSize: 12.5, color: T.textMuted, border: `1.5px dashed ${T.border}`, borderRadius: 12 }}>No contract-generated tasks</div>
+      ) : (
+        <div style={{ display: "grid", gap: 10 }}>
+          {pageClients.map((c) => {
+            const isOpen = Boolean(openClients[c.key]);
+            const color = hashColor(c.name);
+            return (
+              <div key={c.key} data-client-group={c.name} style={{ background: "#fff", border: `1.5px solid ${isOpen ? "#fcd9b0" : T.border}`, borderRadius: 14, boxShadow: "0 1px 2px rgba(15,23,42,.04)", overflow: "hidden" }}>
+                <button type="button" onClick={() => setOpenClients((m) => ({ ...m, [c.key]: !isOpen }))} aria-expanded={isOpen} data-client-toggle
+                  style={{ width: "100%", display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(150px, 1.2fr) minmax(0, 1.2fr) auto", gap: 14, alignItems: "center", padding: "13px 16px", border: "none", background: isOpen ? "#fffaf3" : "#fff", cursor: "pointer", fontFamily: "inherit", textAlign: "left" }} className="client-row">
+                  <span style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
+                    <span style={{ width: 38, height: 38, borderRadius: 10, background: color, color: "#fff", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{initials(c.name)}</span>
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ display: "block", fontSize: 14.5, fontWeight: 700, color: T.textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.name}</span>
+                      <span style={{ display: "block", fontSize: 12, color: T.textMuted }}>{c.tasks.length} service{c.tasks.length === 1 ? "" : "s"}{c.contact ? ` · ${c.contact}` : ""}</span>
+                    </span>
+                  </span>
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 11, color: T.textMuted, marginBottom: 3 }}>{monthLabel(month)} progress</span>
+                    {c.target ? <ProgressBar done={c.done} total={c.target} color={color} /> : <span style={{ fontSize: 12, color: T.textMuted }}>Nothing due this month</span>}
+                  </span>
+                  <span style={{ display: "flex", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
+                    {c.unassigned > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: "#b45309", background: "#fffbeb", border: "1px solid #fde68a", padding: "2px 8px", borderRadius: 99 }}>{c.unassigned} unassigned</span>}
+                    {c.backlog > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: T.red, background: T.redBg, border: `1px solid ${T.redBorder}`, padding: "2px 8px", borderRadius: 99 }}>{c.backlog} pending earlier</span>}
+                    {c.people.slice(0, 2).map((n) => <span key={n} style={{ fontSize: 11, fontWeight: 600, color: T.textSecondary, background: "#f1f5f9", padding: "2px 8px", borderRadius: 99, display: "inline-flex", alignItems: "center", gap: 4 }}><User size={10} />{n}</span>)}
+                    {c.people.length > 2 && <span style={{ fontSize: 11, color: T.textMuted }}>+{c.people.length - 2}</span>}
+                  </span>
+                  <ChevronDown size={18} color={T.textMuted} style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
+                </button>
+                {isOpen && (
+                  <div style={{ padding: "4px 14px 14px", display: "grid", gap: 8, borderTop: `1px solid ${T.borderLight}`, background: "#fcfcfd" }} data-client-services>
+                    {c.tasks.map((t) => (
+                      <ServiceRow key={t._id} task={t} open={openService[c.key] === t._id}
+                        onToggle={() => setOpenService((m) => ({ ...m, [c.key]: m[c.key] === t._id ? null : t._id }))}
+                        openEditTask={openEditTask} setDeleteTask={setDeleteTask} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {sorted.length > CLIENTS_PER_PAGE && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 12, fontSize: 12.5, color: T.textMuted }}>
+          <span>Clients {(current - 1) * CLIENTS_PER_PAGE + 1}–{Math.min(current * CLIENTS_PER_PAGE, sorted.length)} of {sorted.length}</span>
+          <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <button type="button" disabled={current <= 1} onClick={() => setPage(current - 1)} style={{ border: `1px solid ${T.border}`, background: "#fff", borderRadius: 8, padding: "5px 10px", cursor: "pointer", opacity: current <= 1 ? 0.4 : 1, fontFamily: "inherit" }}>Prev</button>
+            <strong style={{ color: T.textPrimary }}>{current} / {pages}</strong>
+            <button type="button" disabled={current >= pages} onClick={() => setPage(current + 1)} style={{ border: `1px solid ${T.border}`, background: "#fff", borderRadius: 8, padding: "5px 10px", cursor: "pointer", opacity: current >= pages ? 0.4 : 1, fontFamily: "inherit" }} data-client-next>Next</button>
+          </span>
+        </div>
+      )}
+      <style>{`
+        .client-row:hover { background: #fffaf3 !important; }
+        @media (max-width: 900px) {
+          .client-row { grid-template-columns: 1fr auto !important; }
+          .client-row > span:nth-child(2), .client-row > span:nth-child(3) { grid-column: 1 / -1; }
+          .svc-row { grid-template-columns: 1fr auto !important; }
+          .svc-row > *:nth-child(2), .svc-row > *:nth-child(3), .svc-row > *:nth-child(4) { grid-column: 1 / -1; }
+        }
+      `}</style>
+    </div>
+  );
+}
+
 export default function TasksSection({ tasks, setTab, openEditTask, setDeleteTask }) {
   const [statusFilter, setStatusFilter] = useState("all");
+  // Which summary card is selected: all | contract | manual | completed.
+  const [view, setView] = useState("all");
+  const listRef = useRef(null);
+  const pickView = (v) => {
+    setView((cur) => (cur === v ? "all" : v));
+    setTimeout(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
   const [searchTerm, setSearchTerm] = useState("");
   // Work proof (screenshots / live links) on every contract task's deliverables.
   const { proofs, remove: removeProof } = useDeliverableProofs({
@@ -454,18 +671,21 @@ export default function TasksSection({ tasks, setTab, openEditTask, setDeleteTas
         const title = (t.title || "").toLowerCase();
         return company.includes(search) || contact.includes(search) || title.includes(search);
       });
-  const contractTasks = filtered.filter((t) => t.contractId);
-  const manualTasks = filtered.filter((t) => !t.contractId);
+  const now = new Date();
+  const isCompletedThisMonth = (t) => {
+    if (t.status !== "completed") return false;
+    const d = new Date(t.updatedAt || t.createdAt);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  };
+  const inView = view === "completed" ? filtered.filter(isCompletedThisMonth) : filtered;
+  const contractTasks = view === "manual" ? [] : inView.filter((t) => t.contractId);
+  const manualTasks = view === "contract" ? [] : inView.filter((t) => !t.contractId);
 
   const totalCount = tasks.length;
   const contractCount = tasks.filter((t) => t.contractId).length;
   const manualCount = tasks.filter((t) => !t.contractId).length;
-  const now = new Date();
-  const completedThisMonth = tasks.filter((t) => {
-    if (t.status !== "completed") return false;
-    const d = new Date(t.updatedAt || t.createdAt);
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  }).length;
+  const completedThisMonth = tasks.filter(isCompletedThisMonth).length;
+  const VIEW_LABEL = { contract: "Contract tasks", manual: "Manual tasks", completed: "Completed this month" };
 
   return (
     <ProofsContext.Provider value={proofsContext}>
@@ -496,12 +716,26 @@ export default function TasksSection({ tasks, setTab, openEditTask, setDeleteTas
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginBottom: 26 }}>
-        <StatCard Icon={ClipboardList} label="Total Tasks" value={totalCount} sub="View all tasks" color="#7c3aed" />
-        <StatCard Icon={Briefcase} label="Contract Tasks" value={contractCount} sub="Auto-generated from contracts" color="#e8590c" />
-        <StatCard Icon={FileText} label="Manual Tasks" value={manualCount} sub="Created manually" color="#2563eb" />
-        <StatCard Icon={CheckCircle2} label="Completed Tasks" value={completedThisMonth} sub="This month" color="#16a34a" />
+      <style>{`
+        .task-stat:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(15,23,42,.08) !important; }
+        .task-stat:hover .task-stat-arrow { transform: translateX(2px); }
+        .task-stat-arrow { transition: transform .15s; }
+        .task-stat:focus-visible { outline: 2px solid #f7931e; outline-offset: 2px; }
+      `}</style>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginBottom: 22 }}>
+        <StatCard Icon={ClipboardList} label="Total Tasks" value={totalCount} sub="All tasks" color="#7c3aed" active={view === "all"} onClick={() => pickView("all")} />
+        <StatCard Icon={Briefcase} label="Contract Tasks" value={contractCount} sub="Auto-generated from contracts" color="#e8590c" active={view === "contract"} onClick={() => pickView("contract")} />
+        <StatCard Icon={FileText} label="Manual Tasks" value={manualCount} sub="Created manually" color="#2563eb" active={view === "manual"} onClick={() => pickView("manual")} />
+        <StatCard Icon={CheckCircle2} label="Completed Tasks" value={completedThisMonth} sub="Completed this month" color="#16a34a" active={view === "completed"} onClick={() => pickView("completed")} />
       </div>
+
+      <div ref={listRef} style={{ scrollMarginTop: 80 }} />
+      {view !== "all" && (
+        <div data-task-view-chip style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "9px 14px", marginBottom: 14, borderRadius: 12, background: "#fff", border: `1px solid ${T.border}`, fontSize: 13, color: T.textSecondary }}>
+          <span>Showing <strong style={{ color: T.textPrimary }}>{VIEW_LABEL[view]}</strong> · {contractTasks.length + manualTasks.length} task{contractTasks.length + manualTasks.length === 1 ? "" : "s"}</span>
+          <button type="button" onClick={() => setView("all")} style={{ border: `1px solid ${T.border}`, background: "#fff", borderRadius: 8, padding: "5px 10px", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", color: T.textSecondary }}>Show all</button>
+        </div>
+      )}
 
       {totalCount === 0 ? (
         <div style={{ textAlign: "center", padding: "80px 0" }}>
@@ -511,19 +745,8 @@ export default function TasksSection({ tasks, setTab, openEditTask, setDeleteTas
         </div>
       ) : (
         <>
-          <TaskGroup
-            icon={Briefcase}
-            iconColor="#e8590c"
-            iconBg="#fff4e6"
-            title="Contract Tasks / Auto-Generated"
-            subtitle="Tasks automatically created from contract deliverables"
-            tasks={contractTasks}
-            openEditTask={openEditTask}
-            setDeleteTask={setDeleteTask}
-            emptyMessage="No contract-generated tasks"
-            linkLabel="View all contract tasks"
-          />
-          <TaskGroup
+          {view !== "manual" && <ClientTaskGroups tasks={contractTasks} openEditTask={openEditTask} setDeleteTask={setDeleteTask} />}
+          {view !== "contract" && <TaskGroup
             icon={FileText}
             iconColor="#7c3aed"
             iconBg="#ede9fe"
@@ -534,7 +757,7 @@ export default function TasksSection({ tasks, setTab, openEditTask, setDeleteTas
             setDeleteTask={setDeleteTask}
             emptyMessage="No manual tasks yet"
             linkLabel="View all manual tasks"
-          />
+          />}
         </>
       )}
     </div>

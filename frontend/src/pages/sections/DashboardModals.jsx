@@ -51,6 +51,7 @@ export default function DashboardModals({
   deleteMeeting,
   setDeleteMeeting,
   handleDeleteMeeting,
+  busy = "",
 }) {
   return (
     <>
@@ -67,8 +68,8 @@ export default function DashboardModals({
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button type="button" onClick={() => setEditTask(null)} style={{ padding: "9px 18px", borderRadius: 9, border: `1.5px solid ${T.border}`, background: "#fff", color: T.textSecondary, fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
-              <button className="pri-btn" type="submit" style={{ display: "flex", alignItems: "center", gap: 7, padding: "9px 20px", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 9, fontSize: 13, fontWeight: 700, fontFamily: "'Syne', sans-serif" }}>
-                <Save size={14} strokeWidth={2} /> Save Changes
+              <button className="pri-btn" type="submit" disabled={busy === "updateTask"} aria-busy={busy === "updateTask"} style={{ display: "flex", alignItems: "center", gap: 7, padding: "9px 20px", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 9, fontSize: 13, fontWeight: 700, fontFamily: "'Syne', sans-serif", opacity: busy === "updateTask" ? 0.7 : 1, cursor: busy === "updateTask" ? "wait" : "pointer" }}>
+                <Save size={14} strokeWidth={2} /> {busy === "updateTask" ? "Saving…" : "Save Changes"}
               </button>
             </div>
           </form>
@@ -114,8 +115,8 @@ export default function DashboardModals({
             </div>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button type="button" onClick={() => setEditUser(null)} style={{ padding: "9px 18px", borderRadius: 9, border: `1.5px solid ${T.border}`, background: "#fff", color: T.textSecondary, fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Cancel</button>
-              <button className="pri-btn" type="submit" style={{ display: "flex", alignItems: "center", gap: 7, padding: "9px 20px", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 9, fontSize: 13, fontWeight: 700, fontFamily: "'Syne', sans-serif" }}>
-                <Save size={14} strokeWidth={2} /> Save Changes
+              <button className="pri-btn" type="submit" disabled={busy === "updateUser"} aria-busy={busy === "updateUser"} style={{ display: "flex", alignItems: "center", gap: 7, padding: "9px 20px", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 9, fontSize: 13, fontWeight: 700, fontFamily: "'Syne', sans-serif", opacity: busy === "updateUser" ? 0.7 : 1, cursor: busy === "updateUser" ? "wait" : "pointer" }}>
+                <Save size={14} strokeWidth={2} /> {busy === "updateUser" ? "Saving…" : "Save Changes"}
               </button>
             </div>
           </form>

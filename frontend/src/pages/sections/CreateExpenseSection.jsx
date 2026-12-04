@@ -5,7 +5,7 @@ import { FieldIcon, FormField, T, baseInp, baseInpNoIcon } from "./shared";
 const CATEGORIES = ["Salary", "Rent", "Utilities", "Marketing", "Software & Tools", "Office Supplies", "Travel", "Professional Fees", "Other"];
 const PAYMENT_METHODS = ["NEFT", "RTGS", "Bank Draft", "UPI", "Cash", "Cheque", "Card Swap", "Other"];
 
-export default function CreateExpenseSection({ expenseForm, setExpenseForm, handleCreateExpense }) {
+export default function CreateExpenseSection({ expenseForm, setExpenseForm, handleCreateExpense, busy = false }) {
   return (
     <div className="fade-up" style={{ maxWidth: 620 }}>
       <div style={{ marginBottom: 26 }}>
@@ -34,8 +34,8 @@ export default function CreateExpenseSection({ expenseForm, setExpenseForm, hand
               <textarea className="inp" style={{ ...baseInpNoIcon, minHeight: 96 }} placeholder="Optional notes…" value={expenseForm.notes} onChange={e => setExpenseForm({ ...expenseForm, notes: e.target.value })} />
             </FormField>
           </div>
-          <button className="pri-btn" type="submit" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 11, padding: "13px", fontSize: 14, fontWeight: 700, fontFamily: "'Syne', sans-serif", letterSpacing: ".03em" }}>
-            <Plus size={16} strokeWidth={2.5} /> Record Expense
+          <button className="pri-btn" type="submit" disabled={busy} aria-busy={busy} style={{ opacity: busy ? 0.7 : 1, cursor: busy ? "wait" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 11, padding: "13px", fontSize: 14, fontWeight: 700, fontFamily: "'Syne', sans-serif", letterSpacing: ".03em" }}>
+            <Plus size={16} strokeWidth={2.5} /> {busy ? "Recording Expense…" : "Record Expense"}
           </button>
         </form>
       </div>
