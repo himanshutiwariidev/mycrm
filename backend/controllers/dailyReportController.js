@@ -202,3 +202,17 @@ exports.getFile = async (req, res) => {
     return res.status(500).json({ message: "Couldn't open the file" });
   }
 };
+
+/** DELETE /api/daily-reports/:id — super admin removes a report (and its attached files). */
+exports.deleteReport = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Report not found" });
+    const report = await DailyReport.findByIdAndDelete(req.params.id).lean();
+    if (!report) return res.status(404).json({ message: "Report not found" });
+    removeStored((report.attachments || []).map((a) => a.filename));
+    return res.json({ message: `Deleted ${report.userName || "the"}'s report for ${report.date}` });
+  } catch (error) {
+    console.error("Error deleting daily report:", error);
+    return res.status(500).json({ message: "Couldn't delete the report" });
+  }
+};

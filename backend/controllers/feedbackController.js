@@ -98,7 +98,7 @@ exports.listResponses = async (req, res) => {
       .populate("client", "clientName companyName").lean();
     return res.json({
       responses: responses.map((r) => ({
-        _id: r._id, rating: r.rating, remarks: r.remarks, name: r.name, services: r.services, createdAt: r.createdAt, link: r.link,
+        _id: r._id, rating: r.rating, remarks: r.remarks, name: r.name, services: r.services, serviceRatings: r.serviceRatings || [], createdAt: r.createdAt, link: r.link,
         client: r.client ? { _id: r.client._id, name: displayName(r.client) } : null,
       })),
     });
@@ -140,21 +140,45 @@ exports.publicInfo = async (req, res) => {
   }
 };
 
-/** POST /api/feedback/public/:token { rating, remarks, name, services } — leave feedback. */
+const isStar = (n) => Number.isInteger(n) && n >= 1 && n <= 5;
+
+/**
+ * POST /api/feedback/public/:token { rating, remarks, name, serviceRatings: [{ service, rating, remarks }] }
+ * — leave feedback. Each service can get its own rating; the overall rating is
+ * optional when at least one service is rated (then it's their average).
+ */
 exports.submitPublic = async (req, res) => {
   try {
     const link = await activeLink(req.params.token);
     if (!link) return res.status(404).json({ message: "This feedback link is not valid or has been turned off." });
-    const rating = Number(req.body.rating);
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ message: "Please choose a rating from 1 to 5 stars" });
+    const allowed = await servicesOf(link.client);
+
+    const seen = new Set();
+    const serviceRatings = [];
+    for (const item of Array.isArray(req.body.serviceRatings) ? req.body.serviceRatings.slice(0, 20) : []) {
+      const service = clean(item?.service);
+      const r = Number(item?.rating);
+      if (!allowed.includes(service) || seen.has(service)) continue;
+      if (!isStar(r)) return res.status(400).json({ message: `Please rate ${service} from 1 to 5 stars` });
+      seen.add(service);
+      serviceRatings.push({ service, rating: r, remarks: clean(item?.remarks).slice(0, 1000) || undefined });
+    }
+
+    let rating = req.body.rating === undefined || req.body.rating === null || req.body.rating === "" || req.body.rating === 0 ? null : Number(req.body.rating);
+    if (rating !== null && !isStar(rating)) return res.status(400).json({ message: "Please choose a rating from 1 to 5 stars" });
+    if (rating === null) {
+      if (!serviceRatings.length) return res.status(400).json({ message: "Please choose a star rating" });
+      rating = Math.round(serviceRatings.reduce((s, x) => s + x.rating, 0) / serviceRatings.length);
+    }
+
     const remarks = clean(req.body.remarks).slice(0, 3000);
     const name = clean(req.body.name).slice(0, 120);
-    const allowed = await servicesOf(link.client);
-    const services = (Array.isArray(req.body.services) ? req.body.services : []).map(clean).filter((s) => allowed.includes(s)).slice(0, 20);
+    const tagged = (Array.isArray(req.body.services) ? req.body.services : []).map(clean).filter((s) => allowed.includes(s));
+    const services = [...new Set([...serviceRatings.map((x) => x.service), ...tagged])].slice(0, 20);
     if ((await ClientFeedback.countDocuments({ link: link._id })) >= MAX_RESPONSES_PER_LINK) {
       return res.status(429).json({ message: "This link has received the maximum number of responses." });
     }
-    await ClientFeedback.create({ link: link._id, client: link.client, rating, remarks, name, services });
+    await ClientFeedback.create({ link: link._id, client: link.client, rating, remarks, name, services, serviceRatings });
     return res.status(201).json({ message: "Thank you for your feedback!" });
   } catch (error) {
     console.error("Error saving feedback:", error);

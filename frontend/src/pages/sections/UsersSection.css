@@ -2,7 +2,10 @@
 
 .emp-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 274px);
+  /* At least 266px wide (narrower and the card content no longer fits) and sharing the row equally, so four cards fit per row
+     on a 1440px screen (more on wider screens). The card keeps its shape
+     (aspect-ratio), so a slightly wider card is just slightly taller. */
+  grid-template-columns: repeat(auto-fill, minmax(266px, 1fr));
   gap: 14px;
 }
 

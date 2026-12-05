@@ -27,6 +27,7 @@ exports.shareReport = async (req, res) => {
     const report = await ClientReport.findById(req.params.id).lean();
     if (!report) return res.status(404).json({ message: "Report not found" });
     if (!(await canAccessClient(req.user, report.clientId))) return res.status(403).json({ message: "You don't have access to this client's reports" });
+    if (!canUseService(await allowedServiceKeys(req.user, report.clientId), report.contractId, report.categoryId)) return res.status(403).json({ message: "This report is for a service that isn't assigned to you" });
     const client = await Client.findById(report.clientId).lean();
     if (!client?.email) return res.status(400).json({ message: "This client has no email address — add it with Edit client first" });
     let filePath;
@@ -138,6 +139,26 @@ async function servicesOf(clientId) {
   });
 }
 
+/**
+ * Which of the client's services this person may see / add reports for.
+ * Everyone else: all of them (null). A team member (role "user"): only the
+ * services whose task is assigned to them (same contract + service), so with
+ * SMO, SEO and Meta Ads given to three people each sees only their own. A team
+ * member who is the client's assigned person but has no service task of their
+ * own keeps every service.
+ */
+async function allowedServiceKeys(user, clientId) {
+  if (user.role !== "user") return null;
+  const tasks = await Task.find({ clientId, assignedTo: user.id, contractId: { $ne: null } }).select("contractId deliverables.categoryId").lean();
+  const keys = new Set();
+  tasks.forEach((t) => (t.deliverables || []).forEach((d) => { if (d.categoryId) keys.add(`${t.contractId}:${d.categoryId}`); }));
+  if (keys.size) return keys;
+  const client = await Client.findById(clientId).select("assignedUser").lean();
+  return String(client?.assignedUser || "") === String(user.id) ? null : keys;
+}
+const serviceKey = (contractId, categoryId) => `${contractId}:${categoryId}`;
+const canUseService = (keys, contractId, categoryId) => !keys || keys.has(serviceKey(contractId, categoryId));
+
 const POPULATE_UPLOADER = { path: "uploadedBy", select: "name role" };
 
 /** GET /api/client-reports?clientId= — the client's services and all their monthly reports. */
@@ -145,10 +166,13 @@ exports.listReports = async (req, res) => {
   try {
     const { clientId } = req.query;
     if (!(await canAccessClient(req.user, clientId))) return res.status(403).json({ message: "You don't have access to this client's reports" });
-    const [services, reports] = await Promise.all([
+    const [allServices, allReports, keys] = await Promise.all([
       servicesOf(clientId),
       ClientReport.find({ clientId }).sort({ createdAt: -1 }).populate(POPULATE_UPLOADER).lean(),
+      allowedServiceKeys(req.user, clientId),
     ]);
+    const services = allServices.filter((sv) => canUseService(keys, sv.contractId, sv.categoryId));
+    const reports = allReports.filter((r) => canUseService(keys, r.contractId, r.categoryId));
     return res.json({ services, reports });
   } catch (error) {
     console.error("Error listing client reports:", error);
@@ -177,6 +201,9 @@ exports.addReport = async (req, res) => {
     if (!mongoose.isValidObjectId(contractId)) return reject(400, "Choose the contract");
     const service = (await servicesOf(clientId)).find((s) => String(s.contractId) === String(contractId) && s.categoryId === categoryId);
     if (!service) return reject(400, "That service isn't part of this client's contract");
+    if (!canUseService(await allowedServiceKeys(req.user, clientId), contractId, categoryId)) {
+      return reject(403, "You can add reports only for the services assigned to you");
+    }
 
     const note = typeof req.body.note === "string" ? req.body.note.trim().slice(0, 300) : "";
     const doc = { clientId, contractId, categoryId, period, uploadedBy: req.user.id, ...(note ? { note } : {}) };
@@ -224,6 +251,7 @@ exports.downloadReport = async (req, res) => {
     const report = await ClientReport.findById(req.params.id).lean();
     if (!report || report.kind !== "file") return res.status(404).json({ message: "Report not found" });
     if (!(await canAccessClient(req.user, report.clientId))) return res.status(403).json({ message: "You don't have access to this client's reports" });
+    if (!canUseService(await allowedServiceKeys(req.user, report.clientId), report.contractId, report.categoryId)) return res.status(403).json({ message: "This report is for a service that isn't assigned to you" });
     const filePath = path.join(REPORT_DIR, path.basename(report.filename));
     if (!fs.existsSync(filePath)) return res.status(404).json({ message: "The report file is missing" });
     res.setHeader("Content-Type", FORMATS[report.format]?.mime || "application/octet-stream");

@@ -139,6 +139,16 @@ export default function FeedbackSection({ clients }) {
   const dist = [5, 4, 3, 2, 1].map((n) => ({ n, count: responses.filter((r) => r.rating === n).length }));
   const happy = responses.length ? Math.round((responses.filter((r) => r.rating >= 4).length / responses.length) * 100) : 0;
   const shown = responses.filter((r) => (!clientFilter || r.client?._id === clientFilter) && (!ratingFilter || r.rating === ratingFilter));
+  // Average per service (from per-service ratings), for the current client filter.
+  const byService = useMemo(() => {
+    const m = new Map();
+    responses.filter((r) => !clientFilter || r.client?._id === clientFilter).forEach((r) => (r.serviceRatings || []).forEach((x) => {
+      const cur = m.get(x.service) || { service: x.service, sum: 0, count: 0, low: 0 };
+      cur.sum += x.rating; cur.count += 1; if (x.rating <= 2) cur.low += 1;
+      m.set(x.service, cur);
+    }));
+    return [...m.values()].map((x) => ({ ...x, avg: x.sum / x.count })).sort((a, b) => a.avg - b.avg);
+  }, [responses, clientFilter]);
   const feedbackClients = useMemo(() => {
     const m = new Map();
     responses.forEach((r) => { if (r.client) m.set(r.client._id, r.client.name); });
@@ -221,6 +231,32 @@ export default function FeedbackSection({ clients }) {
         </div>
       </div>
 
+      {byService.length > 0 && (
+        <div style={{ ...card, padding: "14px 16px", marginBottom: 16 }} data-fb-by-service>
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
+            <div style={{ fontWeight: 700, fontSize: 14, color: T.textPrimary }}>Ratings by service</div>
+            <div style={{ fontSize: 12, color: T.textMuted }}>{clientFilter ? feedbackClients.find(([id]) => id === clientFilter)?.[1] : "All clients"} · lowest first</div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }}>
+            {byService.map((x) => {
+              const tone = x.avg >= 4 ? "#16a34a" : x.avg >= 3 ? "#d97706" : "#dc2626";
+              return (
+                <div key={x.service} style={{ border: `1px solid ${LINE}`, borderRadius: 12, padding: "10px 12px", display: "flex", alignItems: "center", gap: 12 }} data-fb-service-avg={x.service}>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: tone, minWidth: 40 }}>{x.avg.toFixed(1)}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: T.textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.service}</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
+                      <Stars value={x.avg} size={11} />
+                      <span style={{ fontSize: 11.5, color: T.textMuted }}>{x.count} rating{x.count === 1 ? "" : "s"}{x.low ? ` · ${x.low} low` : ""}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(300px, 1fr)", gap: 16, alignItems: "start" }} className="pc-row">
         {/* Responses */}
         <div style={card}>
@@ -254,14 +290,30 @@ export default function FeedbackSection({ clients }) {
                     </div>
                     <button type="button" onClick={() => setDeleting(r)} title="Delete" aria-label="Delete feedback" style={{ ...smallBtn, padding: 6, color: "#dc2626" }}><Trash2 size={13} /></button>
                   </div>
-                  {r.services?.length > 0 && (
+                  {r.serviceRatings?.length > 0 && (
+                    <div style={{ display: "grid", gap: 6, marginTop: 10 }} data-fb-service-ratings>
+                      {r.serviceRatings.map((x) => (
+                        <div key={x.service} style={{ background: "#f8fafc", border: "1px solid #eef1f5", borderRadius: 10, padding: "8px 10px" }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                            <span style={{ fontSize: 12.5, fontWeight: 700, color: T.textPrimary }}>{x.service}</span>
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                              <Stars value={x.rating} size={12} />
+                              <span style={{ fontSize: 11.5, fontWeight: 700, color: x.rating >= 4 ? "#16a34a" : x.rating === 3 ? "#d97706" : "#dc2626" }}>{x.rating}/5</span>
+                            </span>
+                          </div>
+                          {x.remarks && <div style={{ fontSize: 12.5, color: T.textSecondary, marginTop: 4, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{x.remarks}</div>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {!r.serviceRatings?.length && r.services?.length > 0 && (
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
                       {r.services.map((s) => <span key={s} style={{ fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 99, background: "#fff4e6", color: "#c2410c" }}>{s}</span>)}
                     </div>
                   )}
                   {r.remarks ? (
                     <p style={{ fontSize: 13.5, color: T.textPrimary, margin: "8px 0 0", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{r.remarks}</p>
-                  ) : <p style={{ fontSize: 12.5, color: T.textMuted, margin: "8px 0 0", fontStyle: "italic" }}>No remarks</p>}
+                  ) : !r.serviceRatings?.some((x) => x.remarks) && <p style={{ fontSize: 12.5, color: T.textMuted, margin: "8px 0 0", fontStyle: "italic" }}>No remarks</p>}
                 </div>
               ))}
             </div>

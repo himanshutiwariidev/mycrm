@@ -8,7 +8,17 @@ const ClientFeedbackSchema = new mongoose.Schema(
     rating: { type: Number, required: true, min: 1, max: 5 },
     remarks: { type: String, trim: true, maxlength: 3000 },
     name: { type: String, trim: true, maxlength: 120 }, // optional — who left it
-    services: { type: [String], default: [] }, // services the remark is about (optional)
+    services: { type: [String], default: [] }, // services the feedback is about (older responses: tags only)
+    // A separate rating (and optional remark) per service, e.g. SEO 5★, SMO 2★.
+    serviceRatings: {
+      type: [{
+        _id: false,
+        service: { type: String, trim: true, maxlength: 120, required: true },
+        rating: { type: Number, required: true, min: 1, max: 5 },
+        remarks: { type: String, trim: true, maxlength: 1000 },
+      }],
+      default: [],
+    },
   },
   { timestamps: true }
 );
