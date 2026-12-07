@@ -379,12 +379,12 @@ exports.logCall = async (req, res) => {
         lead: lead._id,
         mode: meetingInput.mode,
         status: "scheduled",
-        history: [{ action: "booked", note: `Booked by ${telecallerName} — waiting for the sales manager to assign a sales person`, by: req.user.id }],
+        history: [{ action: "booked", note: `Booked by ${telecallerName} — waiting for the branch manager to assign a sales person`, by: req.user.id }],
       });
       await logActivity(
         client._id,
         "meeting_scheduled",
-        `${telecallerName} (telecaller) booked a ${meetingInput.mode} meeting for ${fmtWhen(meetingInput.date)} — to be assigned by the sales manager`,
+        `${telecallerName} (telecaller) booked a ${meetingInput.mode} meeting for ${fmtWhen(meetingInput.date)} — to be assigned by the branch manager`,
         { meetingId: meeting._id }
       );
     }
@@ -409,7 +409,7 @@ exports.logCall = async (req, res) => {
     await lead.save();
 
     return res.status(201).json({
-      message: meeting ? "Meeting booked — the sales manager will assign a sales person" : "Call logged",
+      message: meeting ? "Meeting booked — the branch manager will assign a sales person" : "Call logged",
       call,
       lead,
       meeting,
@@ -748,7 +748,7 @@ exports.assignMeeting = async (req, res) => {
       });
     }
 
-    const manager = (await User.findById(req.user.id).select("name").lean())?.name || "Sales manager";
+    const manager = (await User.findById(req.user.id).select("name").lean())?.name || "Branch manager";
     const previous = meeting.salesPerson ? (await User.findById(meeting.salesPerson).select("name").lean())?.name : null;
     meeting.salesPerson = salesUser._id;
     meeting.attendees = [salesUser.name, ...(meeting.attendees || []).filter((a) => /\(telecaller\)$/.test(a))];
@@ -787,7 +787,7 @@ exports.createOwnMeeting = async (req, res) => {
 
     // Who goes: a sales person always themselves; the sales manager themselves or any active sales person.
     let goer = { _id: req.user.id, name: myName };
-    if (req.user.role === "salesmanager" && req.body.salesPersonId && String(req.body.salesPersonId) !== String(req.user.id)) {
+    if (["salesmanager", "manager"].includes(req.user.role) && req.body.salesPersonId && String(req.body.salesPersonId) !== String(req.user.id)) {
       if (!isId(req.body.salesPersonId)) return fail(res, 400, "Choose who goes to the meeting");
       const sp = await User.findOne({ _id: req.body.salesPersonId, role: "sales", isActive: { $ne: false } }).select("name").lean();
       if (!sp) return fail(res, 400, "That sales person isn't available");
@@ -821,7 +821,7 @@ exports.createOwnMeeting = async (req, res) => {
       client = digits ? await Client.findOne({ phone: { $in: [phone, digits, `+91${digits}`] } }) : null;
       if (client) {
         // Same number already in the CRM — use that client when it's yours to use.
-        const mineToUse = !client.salesPerson || String(client.salesPerson) === String(goer._id) || (req.user.role === "salesmanager" && !hidden.includes(String(client._id)));
+        const mineToUse = !client.salesPerson || String(client.salesPerson) === String(goer._id) || (["salesmanager", "manager"].includes(req.user.role) && !hidden.includes(String(client._id)));
         if (!mineToUse || hidden.includes(String(client._id))) {
           return fail(res, 409, `This number is already a client of ${await ownerName(client.salesPerson)}`);
         }

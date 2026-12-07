@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { normalizeRole } = require("../utils/roles");
 
 // Accepts tokens from two sources (highest-security first):
 //   1. HttpOnly cookie "access_token" — set by the server on login.
@@ -28,7 +29,7 @@ const authMiddleware = async (req, res, next) => {
     if (!dbUser || dbUser.isActive === false) {
       return res.status(401).json({ message: "Your account is inactive. Please contact the administrator." });
     }
-    req.user = decoded;
+    req.user = { ...decoded, role: normalizeRole(decoded.role) };
     next();
   } catch {
     return res.status(401).json({ message: "Invalid or expired token" });

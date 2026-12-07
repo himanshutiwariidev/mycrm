@@ -8,7 +8,7 @@ import { TASK_STATUS, todayIST, prettyDate, shiftDate, totalHours, openAttachmen
 // Super admin only: every employee's daily work report for a day, and who
 // hasn't submitted one yet.
 
-const ROLE_LABEL = { user: "Team Member", hr: "HR", sales: "Sales", salesmanager: "Sales Manager", telecaller: "Telecaller", manager: "Manager" };
+const ROLE_LABEL = { user: "Team Member", hr: "HR", sales: "Sales", salesmanager: "Branch Manager", telecaller: "Telecaller", manager: "Branch Manager" };
 const btn = { display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 10, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", border: `1px solid ${T.border}`, color: T.textSecondary, background: "#fff" };
 const card = { background: "#fff", border: `1px solid ${T.border}`, borderRadius: 16, boxShadow: "0 1px 3px rgba(15,23,42,.04)" };
 

@@ -11,10 +11,9 @@ import "./UsersSection.css";
 
 const ROLE_OPTIONS = [
   { value: "all", label: "All Roles" },
-  { value: "manager", label: "Manager" },
+  { value: "manager", label: "Branch Manager" },
   { value: "hr", label: "HR" },
   { value: "sales", label: "Sales" },
-  { value: "salesmanager", label: "Sales Manager" },
   { value: "telecaller", label: "Telecaller" },
   { value: "user", label: "User" },
   { value: "client", label: "Client" },

@@ -20,16 +20,15 @@ export default function Login() {
     try {
       const { data } = await API.post("/users/login", { email, password });
       localStorage.setItem("token", data.token);
-      localStorage.setItem("role", data.user.role);
+      localStorage.setItem("role", data.user.role === "salesmanager" ? "manager" : data.user.role);
       localStorage.setItem("userId", data.user.id);
       localStorage.setItem("userName", data.user.name);
       localStorage.setItem("userEmail", data.user.email);
-      const role = data.user.role;
+      const role = data.user.role === "salesmanager" ? "manager" : data.user.role;
       if (role === "admin") navigate("/admin");
       else if (role === "manager") navigate("/manager");
       else if (role === "hr") navigate("/hr");
       else if (role === "sales") navigate("/sales");
-      else if (role === "salesmanager") navigate("/sales-manager");
       else if (role === "telecaller") navigate("/telecaller");
       else if (role === "client") navigate("/client/dashboard");
       else navigate("/dashboard");

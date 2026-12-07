@@ -22,9 +22,9 @@ router.get("/meetings/booked", requireRole("telecaller"), c.bookedMeetings);
 router.get("/sales-people", requireRole("salesmanager", "admin"), c.salesPeople);
 
 // 🤝 Sales — client meetings assigned to me, and their outcome
-router.get("/meetings/assigned", requireRole("sales", "salesmanager"), c.assignedMeetings);
+router.get("/meetings/assigned", requireRole("sales", "salesmanager", "manager"), c.assignedMeetings);
 // …and meetings they add themselves (e.g. found on the spot)
-router.post("/meetings", requireRole("sales", "salesmanager"), c.createOwnMeeting);
+router.post("/meetings", requireRole("sales", "salesmanager", "manager"), c.createOwnMeeting);
 router.put("/meetings/:id/status", requireRole("sales", "salesmanager", "admin"), c.updateMeetingStatus);
 
 // 🧭 Sales manager — every client meeting; gives booked meetings to a sales person

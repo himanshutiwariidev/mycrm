@@ -38,10 +38,9 @@ export default function CreateUserSection({
                   onChange={e => setUserForm({ ...userForm, role: e.target.value })}
                 >
                   <option value="user">User</option>
-                  {canGrantManagers && <option value="manager">Manager</option>}
+                  {canGrantManagers && <option value="manager">Branch Manager</option>}
                   <option value="hr">HR</option>
                   <option value="sales">Sales</option>
-                  {canGrantManagers && <option value="salesmanager">Sales Manager</option>}
                   <option value="telecaller">Telecaller</option>
                 </select>
               </div>

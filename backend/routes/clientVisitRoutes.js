@@ -10,13 +10,13 @@ const { ownClientInBody } = require("../middleware/clientOwnership");
 
 // 👤 Sales person — share location when attending a client meeting
 // (the sales manager can go to client meetings too)
-router.post("/check-in", authMiddleware, requireRole("sales", "salesmanager"), ownClientInBody, checkIn);
-router.put("/:id/check-out", authMiddleware, requireRole("sales", "salesmanager"), checkOut);
-router.get("/mine", authMiddleware, requireRole("sales", "salesmanager"), getMyVisits);
+router.post("/check-in", authMiddleware, requireRole("sales", "salesmanager", "manager"), ownClientInBody, checkIn);
+router.put("/:id/check-out", authMiddleware, requireRole("sales", "salesmanager", "manager"), checkOut);
+router.get("/mine", authMiddleware, requireRole("sales", "salesmanager", "manager"), getMyVisits);
 // Photos from the meeting (with the client, visiting card, office / factory …).
 // Ownership + the edit window are checked in the controller.
-router.post("/:id/photos", authMiddleware, requireRole("sales", "salesmanager"), receivePhotos, addPhotos);
-router.delete("/:id/photos/:photoId", authMiddleware, requireRole("sales", "salesmanager"), deletePhoto);
+router.post("/:id/photos", authMiddleware, requireRole("sales", "salesmanager", "manager"), receivePhotos, addPhotos);
+router.delete("/:id/photos/:photoId", authMiddleware, requireRole("sales", "salesmanager", "manager"), deletePhoto);
 
 // 🔐 Super admin / sales manager — every sales person's visit records
 router.get("/", authMiddleware, requireRole("admin", "salesmanager"), getAllVisits);

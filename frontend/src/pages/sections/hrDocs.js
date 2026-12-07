@@ -7,7 +7,7 @@ import { T } from "./shared";
 export const NAVY = "#0d2b55";
 export const ORANGE = "#f7931e";
 export const STAFF_EXCLUDED = new Set(["admin", "client"]);
-export const ROLE_LABEL = { user: "Team Member", hr: "HR", sales: "Sales", salesmanager: "Sales Manager", telecaller: "Telecaller", manager: "Manager" };
+export const ROLE_LABEL = { user: "Team Member", hr: "HR", sales: "Sales", salesmanager: "Branch Manager", telecaller: "Telecaller", manager: "Branch Manager" };
 
 export const LETTERS = {
   offer: { label: "Offer Letter", Icon: FileSignature, color: "#2563eb", bg: "#e8efff", hint: "For a new joiner — role, salary, joining date" },

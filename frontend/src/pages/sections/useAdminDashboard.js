@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   Briefcase, Building2, CalendarClock, ClipboardList, Clock,
   FileText, Headset, KeyRound, Laptop, MessageSquareHeart, Layers, LayoutDashboard, NotebookPen, MapPin, Plus, Receipt, Target, UserPlus, Users, Wifi,
-  Mail,
+  Mail, Navigation, TrendingUp, Wallet,
 } from "lucide-react";
 import API from "../../services/api";
 
@@ -868,6 +868,10 @@ export default function useAdminDashboard() {
   const MANAGER_OWN_TABS = [
     { id: "myHome", label: "My Home", Icon: LayoutDashboard, section: "overview", color: "#7c3aed" },
     { id: "myDailyReport", label: "My Daily Report", Icon: NotebookPen, section: "overview", color: "#0891b2" },
+    { id: "mySalary", label: "My Salary", Icon: Wallet, section: "overview", color: "#16a34a" },
+    // What the old Sales Manager panel had (merged into the branch manager).
+    { id: "salesTeam", label: "Sales Team", Icon: TrendingUp, section: "crm", color: "#7c3aed" },
+    { id: "myVisits", label: "My Visit Check-in", Icon: Navigation, section: "crm", color: "#16a34a" },
   ];
   const TABS = role === "manager"
     ? [...MANAGER_OWN_TABS, ...ALL_TABS.filter((t) => !MANAGER_HIDDEN_IDS.has(t.id))]

@@ -11,7 +11,7 @@ import "../pages/sections/UsersSection.css";
 // The employee ID card (front + back), shared by the Users page and each
 // employee's own "My ID Card" view, plus the PDF / PNG / JPEG download dialog.
 
-const ROLE_LABELS = { manager: "Manager", hr: "HR", sales: "Sales", salesmanager: "Sales Manager", telecaller: "Telecaller", user: "User", client: "Client", admin: "Admin" };
+const ROLE_LABELS = { manager: "Branch Manager", hr: "HR", sales: "Sales", salesmanager: "Branch Manager", telecaller: "Telecaller", user: "User", client: "Client", admin: "Admin" };
 const idCardRoleLabel = (role) => ROLE_LABELS[role] || role || "";
 
 const getInitials = (name) => (name ? name.trim().split(/\s+/).map((n) => n[0]).join("").toUpperCase().slice(0, 2) : "??");

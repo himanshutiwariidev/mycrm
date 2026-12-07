@@ -1,4 +1,5 @@
 const User = require("../models/User");
+const { normalizeRole } = require("../utils/roles");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -118,10 +119,10 @@ exports.createUser = asyncHandler(async (req, res) => {
 
   // The branch manager has the super admin's access here (any role the
   // validator allows — never "admin"); HR can't grant manager roles.
-  const resolvedRole = role;
+  const resolvedRole = normalizeRole(role);
   if (ADMIN_GRANTED_ROLES.includes(role) && !GRANTS_MANAGER_ROLES.includes(req.user.role)) {
     // Only the super admin / branch manager can grant the manager / sales manager roles (e.g. HR cannot).
-    return res.status(403).json({ message: "Only an admin can create a manager or sales manager account" });
+    return res.status(403).json({ message: "Only an admin can create a branch manager account" });
   }
 
   const existingUser = await User.findOne({ email: normalizedEmail });
@@ -196,10 +197,11 @@ exports.deleteUser = asyncHandler(async (req, res) => {
 exports.updateUser = asyncHandler(async (req, res) => {
   const updatePayload = { ...req.body };
   delete updatePayload.photo; // handled by POST /:id/photo
+  if (updatePayload.role) updatePayload.role = normalizeRole(updatePayload.role);
 
   if (await managerBlocked(req, req.params.id)) return res.status(403).json({ message: MANAGER_DENIED });
   if (ADMIN_GRANTED_ROLES.includes(updatePayload.role) && !GRANTS_MANAGER_ROLES.includes(req.user.role)) {
-    return res.status(403).json({ message: "Only an admin can make someone a manager or sales manager" });
+    return res.status(403).json({ message: "Only an admin can make someone a branch manager" });
   }
 
   if (updatePayload.email) {
@@ -383,7 +385,7 @@ exports.loginUser = asyncHandler(async (req, res) => {
   }
 
   const token = jwt.sign(
-    { id: user._id, role: user.role },
+    { id: user._id, role: normalizeRole(user.role) },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || "1d" }
   );
@@ -398,7 +400,7 @@ exports.loginUser = asyncHandler(async (req, res) => {
   return res.json({
     message: "Login successful",
     token,
-    user: { id: user._id, name: user.name, email: user.email, role: user.role },
+    user: { id: user._id, name: user.name, email: user.email, role: normalizeRole(user.role) },
   });
 });
 

@@ -105,7 +105,7 @@ export default function SalesTeamSection({ onOpenMeetings }) {
           />
 
           {/* The sales manager sells too — their own monthly target. */}
-          {localStorage.getItem("role") === "salesmanager" && <MyTargetCard />}
+          {["manager", "salesmanager"].includes(localStorage.getItem("role")) && <MyTargetCard />}
 
           <Card
             Icon={Users} iconColor={T.brand} iconBg={T.brandLight}

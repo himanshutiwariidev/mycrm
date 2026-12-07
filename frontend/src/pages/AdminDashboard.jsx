@@ -32,6 +32,11 @@ import DashboardModals from "./sections/DashboardModals";
 import useAdminDashboard from "./sections/useAdminDashboard";
 import { T } from "./sections/shared";
 import AttendanceSection from "./sections/AttendanceSection";
+import SalesTeamSection from "./sections/SalesTeamSection";
+import SalesVisitsSection from "./sections/SalesVisitsSection";
+import MySalarySlips from "../components/MySalarySlips";
+import "./SalesDashboard.css";
+import "./telecaller/telecaller.css";
 
 // This component is shared by the admin/HR/manager routes (HrDashboard and
 // ManagerDashboard just re-render it), so the header must reflect whoever's
@@ -41,7 +46,7 @@ const ROLE_LABELS = {
   manager: "Branch Manager",
   hr: "HR",
   sales: "Sales",
-  salesmanager: "Sales Manager",
+  salesmanager: "Branch Manager",
   telecaller: "Telecaller",
 };
 
@@ -170,6 +175,12 @@ export default function AdminDashboard() {
         return <MailSettings />;
       case "myDailyReport":
         return <MyDailyReport />;
+      case "mySalary":
+        return <div className="sales-overview" style={{ padding: 0 }}><MySalarySlips /></div>;
+      case "salesTeam":
+        return <div className="sales-overview" style={{ padding: 0 }}><SalesTeamSection onOpenMeetings={() => setTab("meetings")} /></div>;
+      case "myVisits":
+        return <div className="sales-overview" style={{ padding: 0 }}><SalesVisitsSection /></div>;
       case "recharges":
         return <RechargesSection users={users} />;
       case "subscriptions":

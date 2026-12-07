@@ -74,9 +74,9 @@ export default function MyTargetCard() {
           )}
           {!target && (
             <div style={{ marginTop: 10, fontSize: 12, color: "#94a3b8" }}>
-              {data.user?.role === "salesmanager"
+              {["salesmanager", "manager"].includes(data.user?.role)
                 ? "No target set for this month yet — set yours in Targets."
-                : "Your sales manager hasn't set a target for this month."}
+                : "Your branch manager hasn't set a target for this month."}
             </div>
           )}
         </>

@@ -178,7 +178,7 @@ export default function LogCallModal({ lead, onClose, onLogged }) {
             </Field>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#64748b", marginTop: 12 }}>
-            <Clock size={13} /> The sales manager assigns a sales person — the meeting then appears in that person&apos;s Meetings tab.
+            <Clock size={13} /> The branch manager assigns a sales person — the meeting then appears in that person&apos;s Meetings tab.
           </div>
         </div>
       )}

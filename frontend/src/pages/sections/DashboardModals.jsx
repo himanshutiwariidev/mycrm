@@ -91,10 +91,9 @@ export default function DashboardModals({
                     onChange={e => setEditUserForm({ ...editUserForm, role: e.target.value })}>
                     {editUser.role === "admin" && <option value="admin">Admin</option>}
                     <option value="user">User</option>
-                    <option value="manager">Manager</option>
+                    <option value="manager">Branch Manager</option>
                     <option value="hr">HR</option>
                     <option value="sales">Sales</option>
-                    <option value="salesmanager">Sales Manager</option>
                     <option value="telecaller">Telecaller</option>
                     {editUser.role === "client" && <option value="client">Client</option>}
                   </select>

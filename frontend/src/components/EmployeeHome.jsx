@@ -14,7 +14,7 @@ const INK = "#0f172a";
 const MUTED = "#64748b";
 const FAINT = "#94a3b8";
 const LINE = "#e8eaf0";
-const ROLE_LABEL = { user: "Team Member", hr: "HR", sales: "Sales", salesmanager: "Sales Manager", telecaller: "Telecaller", manager: "Manager" };
+const ROLE_LABEL = { user: "Team Member", hr: "HR", sales: "Sales", salesmanager: "Branch Manager", telecaller: "Telecaller", manager: "Branch Manager" };
 
 const card = { background: "#fff", border: `1px solid ${LINE}`, borderRadius: 16, boxShadow: "0 1px 2px rgba(15,23,42,.04)" };
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");

@@ -10,7 +10,6 @@ import HrDashboard from "./pages/HrDashboard";
 import ManagerDashboard from "./pages/ManagerDashboard";
 import SalesDashboard from "./pages/SalesDashboard";
 import TelecallerDashboard from "./pages/TelecallerDashboard";
-import SalesManagerDashboard from "./pages/SalesManagerDashboard";
 import ClientDashboard from "./pages/ClientDashboard";
 import FeedbackPage from "./pages/FeedbackPage";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -18,7 +17,11 @@ import ContractBuilderPage from "./features/contract-builder/pages/ContractBuild
 
 
 
-const CLIENTS_HOME = { admin: "/admin?tab=clients", salesmanager: "/sales-manager?view=clients", sales: "/sales?view=clients", user: "/dashboard?tab=clients" };
+// The Sales Manager role was merged into the Branch Manager ("manager"): an
+// old session that still says "salesmanager" is moved over on load.
+if (localStorage.getItem("role") === "salesmanager") localStorage.setItem("role", "manager");
+
+const CLIENTS_HOME = { admin: "/admin?tab=clients", manager: "/manager?tab=clients", sales: "/sales?view=clients", user: "/dashboard?tab=clients" };
 function ClientsHome() {
   return <Navigate to={CLIENTS_HOME[localStorage.getItem("role")] || "/"} replace />;
 }
@@ -130,11 +133,7 @@ function App() {
 
         <Route
           path="/sales-manager"
-          element={
-            <ProtectedRoute role="salesmanager">
-              <SalesManagerDashboard />
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/manager" replace />}
         />
 
         <Route

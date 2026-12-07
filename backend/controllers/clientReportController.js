@@ -101,7 +101,7 @@ exports.receiveReportFile = (req, res, next) => {
  * one of its tasks.
  */
 // Can open every client's reports, but not add or remove them.
-const VIEW_ONLY_ROLES = { admin: "Super admin", salesmanager: "Sales manager" };
+const VIEW_ONLY_ROLES = { admin: "Super admin", manager: "Branch manager" };
 
 async function canAccessClient(user, clientId) {
   if (!mongoose.isValidObjectId(clientId)) return false;

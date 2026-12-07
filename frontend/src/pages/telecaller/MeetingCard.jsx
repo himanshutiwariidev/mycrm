@@ -81,7 +81,7 @@ export default function MeetingCard({ meeting, show = { salesPerson: true, booke
           <LocationLink meeting={meeting} />
           {show.salesPerson && meeting.salesPerson && <span><User size={13} /> {meeting.salesPerson.name}</span>}
           {show.salesPerson && !meeting.salesPerson && (
-            <span style={{ color: "#b45309", fontWeight: 600 }} data-unassigned><User size={13} /> Waiting for the sales manager to assign</span>
+            <span style={{ color: "#b45309", fontWeight: 600 }} data-unassigned><User size={13} /> Waiting for the branch manager to assign</span>
           )}
           {show.bookedBy && meeting.createdBy && (meeting.source === "sales"
             ? <span data-self-added><UserPlus size={13} /> Added by {meeting.createdBy.name} (on the spot)</span>

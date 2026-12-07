@@ -140,7 +140,7 @@ export function SalesPersonTop({ data, title, subtitle, onRefresh, loading, show
           <MetricCard
             Icon={Target} iconColor="#7c3aed" iconBg="#f1ebff" label="My Target (This Month)"
             value={tVal ? `${tPct}%` : "Not set"}
-            change={<span style={{ fontSize: 12, color: T.textSecondary }}>{tVal ? `${fmtINR(target.booked)} of ${fmtINR(tVal)} booked` : "Your sales manager hasn't set it yet"}</span>}
+            change={<span style={{ fontSize: 12, color: T.textSecondary }}>{tVal ? `${fmtINR(target.booked)} of ${fmtINR(tVal)} booked` : "Your branch manager hasn't set it yet"}</span>}
             sparkline={tVal ? <Ring pct={tPct} /> : null}
           />
         ) : (

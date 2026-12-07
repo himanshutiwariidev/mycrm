@@ -30,8 +30,8 @@ const SCOPES = [
 export function ClientMeetingsPanel({ startUnassigned = false, visitsBase }) {
   const navigate = useNavigate();
   const me = localStorage.getItem("userId");
-  // The sales manager can add meetings (for themselves or a sales person) and go to their own.
-  const canAdd = localStorage.getItem("role") === "salesmanager";
+  // The branch manager can add meetings (for themselves or a sales person) and go to their own.
+  const canAdd = ["manager", "salesmanager"].includes(localStorage.getItem("role"));
   const [adding, setAdding] = useState(false);
   const [scope, setScope] = useState(startUnassigned ? "all" : "upcoming");
   const [status, setStatus] = useState(startUnassigned ? "scheduled" : "");

@@ -7,7 +7,8 @@ const Meeting = require("../models/Meeting");
 const { collectedOf, round2 } = require("../utils/paymentTaxes");
 
 // Who can carry a ₹ sales target: sales people and the sales manager (who sells too).
-const SALES_TARGET_ROLES = ["sales", "salesmanager"];
+// Branch managers (formerly sales managers) sell too — they get a ₹ target like the sales people.
+const SALES_TARGET_ROLES = ["sales", "manager", "salesmanager"];
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const rangeOf = (period) => {
@@ -73,7 +74,7 @@ exports.listTargets = async (req, res) => {
     const [salesUsers, telecallers] = await Promise.all([
       // Sales managers sell too — they get a ₹ target like the sales people (listed first).
       User.find({ role: { $in: SALES_TARGET_ROLES } }).select("name email role isActive").lean()
-        .then((rows) => rows.sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === "salesmanager" ? -1 : 1))),
+        .then((rows) => rows.sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role !== "sales" ? -1 : 1))),
       User.find({ role: "telecaller" }).select("name email isActive").sort({ name: 1 }).lean(),
     ]);
     return res.json({ period, ...(await buildRows(period, salesUsers, telecallers)) });

@@ -247,12 +247,15 @@ const ClientForm = ({ client, onSuccess, onCancel }) => {
         let team = res.data || [];
         // The sales manager sells too: they can be a client's sales person
         // (counts toward their own target). The super admin sees them listed.
-        if (userRole === "salesmanager" && userId && !team.some((u) => u._id === userId)) {
-          team = [{ _id: userId, name: `${userName || "Me"} (me — sales manager)` }, ...team];
-        }
         if (userRole === "admin" || userRole === "manager") {
-          const managers = await getUsersByRole("salesmanager").then((r) => r.data || []).catch(() => []);
-          team = [...team, ...managers.filter((m) => !team.some((u) => u._id === m._id)).map((m) => ({ ...m, name: `${m.name} (Sales Manager)` }))];
+          // Branch managers sell too — offer them as the sales person (the acting one first, as "me").
+          const managers = await getUsersByRole("manager").then((r) => r.data || []).catch(() => []);
+          team = [...team, ...managers.filter((m) => !team.some((u) => u._id === m._id)).map((m) => ({ ...m, name: String(m._id) === String(userId) ? `${m.name} (me — branch manager)` : `${m.name} (Branch Manager)` }))];
+          if (userRole === "manager" && userId) {
+            const meIdx = team.findIndex((u) => String(u._id) === String(userId));
+            if (meIdx > 0) team = [team[meIdx], ...team.slice(0, meIdx), ...team.slice(meIdx + 1)];
+            else if (meIdx < 0) team = [{ _id: userId, name: `${userName || "Me"} (me — branch manager)` }, ...team];
+          }
         }
         const users = userRole === "admin" && userId && !team.some((u) => u._id === userId)
           ? [{ _id: userId, name: `${userName || "Me"} (me — super admin)` }, ...team]

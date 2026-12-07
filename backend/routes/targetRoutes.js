@@ -8,7 +8,7 @@ const { requireRole } = require("../middleware/roleAccess");
 // and the sales manager themself (₹ booked) and telecallers (meetings booked).
 router.get("/", authMiddleware, requireRole("salesmanager", "admin"), listTargets);
 // Your own target (sales person / sales manager / telecaller).
-router.get("/mine", authMiddleware, requireRole("sales", "salesmanager", "telecaller"), myTarget);
+router.get("/mine", authMiddleware, requireRole("sales", "salesmanager", "manager", "telecaller"), myTarget);
 router.put("/", authMiddleware, requireRole("salesmanager", "admin"), setTarget);
 
 module.exports = router;
