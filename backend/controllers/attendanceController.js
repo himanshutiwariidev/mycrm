@@ -37,7 +37,7 @@ exports.getAttendanceByUser = async (req, res) => {
     const requestedUserId = req.params.userId;
 
     // Users can only read their own records, admins can read any user.
-    if (req.user.role !== "admin" && req.user.id !== requestedUserId) {
+    if (!["admin", "manager", "hr"].includes(req.user.role) && req.user.id !== requestedUserId) {
       return res.status(403).json({ message: "Access denied" });
     }
 

@@ -123,7 +123,8 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
   }, [openMenuId]);
 
   const actingRole = localStorage.getItem("role");
-  const canManageUser = (user) => actingRole !== "manager" || user.role === "user";
+  // The branch manager manages everyone except the super admin.
+  const canManageUser = (user) => actingRole !== "manager" || user.role !== "admin";
 
   const resetAnd = (setter) => (val) => { setter(val); setPage(1); };
 

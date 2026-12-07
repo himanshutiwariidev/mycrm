@@ -18,6 +18,7 @@ import LettersSection from "./sections/LettersSection";
 import DailyReportsSection from "./sections/DailyReportsSection";
 import EmployeeHome from "../components/EmployeeHome";
 import MyDailyReport from "../components/MyDailyReport";
+import MailSettings from "../components/MailSettings";
 import RechargesSection from "./sections/RechargesSection";
 import SubscriptionsSection from "./sections/SubscriptionsSection";
 import ExpensesSection from "./sections/ExpensesSection";
@@ -37,7 +38,7 @@ import AttendanceSection from "./sections/AttendanceSection";
 // actually logged in rather than a hardcoded "Administrator".
 const ROLE_LABELS = {
   admin: "Super Admin",
-  manager: "Manager",
+  manager: "Branch Manager",
   hr: "HR",
   sales: "Sales",
   salesmanager: "Sales Manager",
@@ -53,6 +54,7 @@ const SIDEBAR_SECTIONS = [
   { key: "people", label: "People & HR" },
   { key: "resources", label: "Assets & Access" },
   { key: "finance", label: "Finance" },
+  { key: "settings", label: "Settings" },
 ];
 
 // Each nav item's accent color (e.g. #7c3aed) is tuned for a light
@@ -164,6 +166,8 @@ export default function AdminDashboard() {
         return <DailyReportsSection />;
       case "myHome":
         return <EmployeeHome onOpenDailyReport={() => setTab("myDailyReport")} />;
+      case "mailSettings":
+        return <MailSettings />;
       case "myDailyReport":
         return <MyDailyReport />;
       case "recharges":

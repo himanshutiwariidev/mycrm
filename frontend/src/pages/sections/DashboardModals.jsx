@@ -86,9 +86,8 @@ export default function DashboardModals({
                   <FieldIcon icon={Shield} />
                   {/* Same roles as Create User. "Admin" / "Client" are only listed for accounts
                       that already have them (the server doesn't allow switching into them here);
-                      a manager can only manage "user" accounts, so their role stays fixed. */}
+                      the branch manager can manage every account except the super admin's. */}
                   <select className="inp" style={{ ...baseInp, appearance: "none" }} value={editUserForm.role}
-                    disabled={localStorage.getItem("role") === "manager"}
                     onChange={e => setEditUserForm({ ...editUserForm, role: e.target.value })}>
                     {editUser.role === "admin" && <option value="admin">Admin</option>}
                     <option value="user">User</option>

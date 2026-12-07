@@ -22,20 +22,25 @@ import { SERVICE_CATEGORIES, getCategoryMeta } from "../features/contract-builde
 // platform so e.g. "Google Ads" / "Google Adwords" / "Google AdWords" all
 // resolve to the same icon+color.
 const PLATFORM_VISUALS = [
-  { id: "metaAds", Icon: SiMeta, bg: "#0668E1", match: /meta\s*ads?/i },
-  { id: "googleAds", Icon: SiGoogleads, bg: "#4285F4", match: /google\s*ad\s*words|google\s*adwords|google\s*ads?/i },
-  { id: "facebook", Icon: FaFacebook, bg: "#1877F2", match: /facebook/i },
-  { id: "instagram", Icon: FaInstagram, bg: "linear-gradient(135deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)", match: /instagram/i },
-  { id: "linkedin", Icon: FaLinkedin, bg: "#0A66C2", match: /linkedin/i },
-  { id: "youtube", Icon: FaYoutube, bg: "#FF0000", match: /youtube/i },
-  { id: "threads", Icon: SiThreads, bg: "#000000", match: /threads/i },
-  { id: "twitter", Icon: FaXTwitter, bg: "#000000", match: /\btwitter\b|\bx\s*ads?\b/i },
-  { id: "whatsapp", Icon: FaWhatsapp, bg: "#25D366", match: /whatsapp/i },
-  { id: "shopify", Icon: FaShopify, bg: "#95BF47", match: /shopify/i },
-  { id: "wordpress", Icon: FaWordpress, bg: "#21759B", match: /wordpress/i },
-  { id: "wix", Icon: SiWix, bg: "#0C6EFC", match: /\bwix\b/i },
-  { id: "google", Icon: FaGoogle, bg: "#4285F4", match: /\bgoogle\b/i },
+  { id: "metaAds", label: "Meta Ads", Icon: SiMeta, bg: "#0668E1", match: /meta\s*ads?/i },
+  { id: "googleAds", label: "Google Ads", Icon: SiGoogleads, bg: "#4285F4", match: /google\s*ad\s*words|google\s*adwords|google\s*ads?/i },
+  { id: "facebook", label: "Facebook", Icon: FaFacebook, bg: "#1877F2", match: /facebook/i },
+  { id: "instagram", label: "Instagram", Icon: FaInstagram, bg: "linear-gradient(135deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)", match: /instagram/i },
+  { id: "linkedin", label: "LinkedIn", Icon: FaLinkedin, bg: "#0A66C2", match: /linkedin/i },
+  { id: "youtube", label: "YouTube", Icon: FaYoutube, bg: "#FF0000", match: /youtube/i },
+  { id: "threads", label: "Threads", Icon: SiThreads, bg: "#000000", match: /threads/i },
+  { id: "twitter", label: "X (Twitter)", Icon: FaXTwitter, bg: "#000000", match: /\btwitter\b|\bx\s*ads?\b/i },
+  { id: "whatsapp", label: "WhatsApp", Icon: FaWhatsapp, bg: "#25D366", match: /whatsapp/i },
+  { id: "shopify", label: "Shopify", Icon: FaShopify, bg: "#95BF47", match: /shopify/i },
+  { id: "wordpress", label: "WordPress", Icon: FaWordpress, bg: "#21759B", match: /wordpress/i },
+  { id: "wix", label: "Wix", Icon: SiWix, bg: "#0C6EFC", match: /\bwix\b/i },
+  { id: "google", label: "Google", Icon: FaGoogle, bg: "#4285F4", match: /\bgoogle\b/i },
 ];
+
+/** The platform named in a deliverable title ({ id, label, Icon, bg, match }), or null. */
+export function detectPlatform(title = "") {
+  return PLATFORM_VISUALS.find((p) => p.match.test(title)) || null;
+}
 
 /** Best-effort brand icon+color for a deliverable title's platform mention. Returns null if none found. */
 export function resolvePlatformVisual(title = "") {

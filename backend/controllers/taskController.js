@@ -3,6 +3,10 @@ const User = require("../models/User")
 const { syncTaskProgressToContract } = require("../utils/deliverableSync")
 const { PERIOD_RE, WHOLE_CONTRACT, isPeriodic, monthKey, latestAllowedMonth, targetFor, ensureProgress } = require("../utils/taskPeriods")
 const { logActivity } = require("../utils/activityLogger")
+const { hiddenClientIds, isHiddenClient } = require("../middleware/clientOwnership")
+
+// The branch manager never sees tasks of the super admin's own clients.
+const visibleTask = async (user, task) => task && !(await isHiddenClient(user, task.clientId))
 
 exports.createTask = async(req,res)=>{
     try{
@@ -24,7 +28,8 @@ exports.createTask = async(req,res)=>{
 
 exports.getTask = async (req,res)=>{
     try{
-        const task = await Task.find()
+        const hidden = await hiddenClientIds(req.user)
+        const task = await Task.find(hidden.length ? { clientId: { $nin: hidden } } : {})
         .populate("assignedTo","name email")
         .populate("createdBy", "name email")
         .populate("clientId", "clientName companyName")
@@ -53,7 +58,7 @@ exports.updateTaskStatus = async (req, res) => {
 
     const task = await Task.findById(req.params.id);
 
-    if (!task) {
+    if (!(await visibleTask(req.user, task))) {
       return res.status(404).json({ message: "Task not found" });
     }
 
@@ -82,7 +87,7 @@ exports.updateTask = async (req, res) => {
 
     const task = await Task.findById(req.params.id);
 
-    if (!task) {
+    if (!(await visibleTask(req.user, task))) {
       return res.status(404).json({ message: "Task not found" });
     }
 
@@ -121,7 +126,7 @@ exports.updateDeliverableProgress = async (req, res) => {
     const { delivered } = req.body;
     const task = await Task.findById(req.params.id).populate("contractId", "contractStartDate createdAt");
 
-    if (!task) {
+    if (!(await visibleTask(req.user, task))) {
       return res.status(404).json({ message: "Task not found" });
     }
 
@@ -204,7 +209,9 @@ exports.updateDeliverableProgress = async (req, res) => {
 
 exports.deleteTask = async(req,res)=>{
     try{
-        const task = await Task.findByIdAndDelete(req.params.id)
+        const existing = await Task.findById(req.params.id).select("clientId").lean()
+        if (!(await visibleTask(req.user, existing))) return res.status(404).json({ message: "Task not found" })
+        await Task.findByIdAndDelete(req.params.id)
         res.status(200).json({message:"task deleted successfully"})
     }catch(error){
         res.status(500).json({error:error.message});

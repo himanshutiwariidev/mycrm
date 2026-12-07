@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight, Briefcase, Calendar, CalendarClock, CheckCircle2, ChevronDown, ClipboardList,
+  AlertTriangle, ArrowRight, Briefcase, Calendar, CalendarClock, CheckCircle2, ChevronDown, ClipboardList,
   FileBarChart2, FileText, Filter, MoreVertical, Pencil, Plus, Search, Trash2, User,
 } from "lucide-react";
 import { ProofButton, ProofDialog, proofsForTaskItem, useDeliverableProofs } from "../../components/DeliverableProofs";
@@ -10,6 +10,20 @@ import { currentMonthKey, monthLabel, monthsForTasks, proofPeriod, taskMonthView
 import { PRIORITY, STATUS, T } from "./shared";
 import { resolveDeliverableVisual } from "../../config/serviceVisuals";
 import { columnsForUnit, formatDeliverableProgress, summarizeTaskDeliverables } from "../../config/deliverableUnits";
+import { groupDeliverableRows } from "../../utils/mergeDeliverables";
+
+/** Small round brand icons side by side (a merged row's platforms). */
+function PlatformStack({ platforms, size = 26 }) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center" }} data-platform-stack>
+      {platforms.map((p, i) => (
+        <span key={p.id} title={p.label} style={{ width: size, height: size, borderRadius: "50%", background: p.bg, display: "grid", placeItems: "center", border: "2px solid #fff", marginLeft: i ? -7 : 0, boxShadow: "0 1px 2px rgba(15,23,42,.15)", position: "relative", zIndex: platforms.length - i }}>
+          <p.Icon size={size * 0.48} color="#fff" />
+        </span>
+      ))}
+    </span>
+  );
+}
 
 // Work-proof data for every task on the page, "open the proof dialog for this
 // item", and the month being viewed — shared with the cards and deliverables
@@ -177,6 +191,72 @@ function extraCell(col, d) {
   }
 }
 
+/**
+ * One row for the same deliverable on several platforms (e.g. Shooted Reels ×4
+ * on Facebook, Instagram and LinkedIn): platform icons together, combined
+ * progress, and each platform's own count and proofs underneath.
+ */
+function MergedDeliverableRow({ g, task, deliverables, extraColumns, isPast }) {
+  const { proofs, openProofs } = useContext(ProofsContext);
+  const first = g.rows[0].item;
+  const rowColor = ROW_PALETTE[deliverables.indexOf(first) % ROW_PALETTE.length];
+  const pct = g.target ? Math.min(100, Math.round((g.delivered / g.target) * 100)) : 0;
+  const perPlatform = g.rows.map((r, i) => ({ r, p: g.platforms[i], proofs: proofsForTaskItem(proofs, r.item._id).filter((pr) => proofPeriod(pr, r.item) === r.period) }));
+  const withProofs = perPlatform.filter((x) => x.proofs.length);
+  return (
+    <tr style={{ borderTop: `1px solid ${T.borderLight}` }} data-merged-deliverable={g.title}>
+      <td style={{ padding: "10px 14px" }}>
+        {/* Platform icons are in the Platform column — just the name here. */}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: T.textPrimary, whiteSpace: "nowrap" }}>{g.title}</div>
+          <div style={{ fontSize: 10.5, color: T.textMuted, marginTop: 1 }}>{g.platforms.map((p) => p.label).join(" · ")}</div>
+        </div>
+      </td>
+      <td style={{ padding: "10px 14px", textAlign: "center" }}>
+        <PlatformStack platforms={g.platforms} size={24} />
+      </td>
+      {extraColumns.filter((c) => c !== "Quantity").map((col) => (
+        <td key={col} style={{ padding: "10px 14px" }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: rowColor, background: `${rowColor}1a`, borderRadius: 6, padding: "3px 10px", whiteSpace: "nowrap" }}>{extraCell(col, first)}</span>
+        </td>
+      ))}
+      <td style={{ padding: "10px 14px", minWidth: 190 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ flex: 1, height: 6, background: T.inputBg, borderRadius: 99, overflow: "hidden" }}>
+            <div style={{ height: "100%", width: `${pct}%`, background: rowColor, borderRadius: 99 }} />
+          </div>
+          <span style={{ fontSize: 11, color: T.textMuted, whiteSpace: "nowrap" }}>{g.delivered}/{g.target} done</span>
+        </div>
+        {(g.whole || g.pending > 0) && (
+          <div style={{ fontSize: 10.5, marginTop: 3, color: g.pending > 0 && isPast && !g.whole ? T.red : T.textMuted, fontWeight: g.pending > 0 && isPast && !g.whole ? 700 : 500 }}>
+            {g.whole ? "Whole contract" : `${g.pending} ${isPast ? "pending" : "left"}`}
+          </div>
+        )}
+      </td>
+      {extraColumns.includes("Quantity") && (
+        <td style={{ padding: "10px 14px" }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: rowColor, background: `${rowColor}1a`, borderRadius: 6, padding: "3px 10px", whiteSpace: "nowrap" }}>{extraCell("Quantity", first)}</span>
+        </td>
+      )}
+      <td style={{ padding: "10px 14px" }}>
+        {withProofs.length === 0 ? (
+          <span style={{ fontSize: 11.5, color: T.textMuted, whiteSpace: "nowrap" }}>No proof</span>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            {withProofs.map(({ r, p, proofs: list }) => (
+              <button key={p.id} type="button" onClick={() => openProofs(task, r.item, r)} title={`${p.label} proofs`} data-merged-proof={p.id}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 8px 3px 3px", borderRadius: 8, border: `1px solid ${T.border}`, background: "#fff", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap", width: "fit-content" }}>
+                <span style={{ width: 20, height: 20, borderRadius: "50%", background: p.bg, display: "grid", placeItems: "center" }}><p.Icon size={10} color="#fff" /></span>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: "#2563eb" }}>{list.length} proof{list.length === 1 ? "" : "s"}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </td>
+    </tr>
+  );
+}
+
 function DeliverablesTable({ task, deliverables, view }) {
   const { proofs, openProofs, month } = useContext(ProofsContext);
   const isPast = month < currentMonthKey();
@@ -200,7 +280,9 @@ function DeliverablesTable({ task, deliverables, view }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {groupDeliverableRows(rows).map((g) => {
+              if (g.merged) return <MergedDeliverableRow key={g.key} g={g} task={task} deliverables={deliverables} extraColumns={extraColumns} isPast={isPast} />;
+              const row = g.row;
               const d = row.item;
               const visual = resolveDeliverableVisual(d.title, d.categoryId);
               const VisualIcon = visual.Icon;
@@ -211,12 +293,8 @@ function DeliverablesTable({ task, deliverables, view }) {
               return (
                 <tr key={d._id} style={{ borderTop: `1px solid ${T.borderLight}` }}>
                   <td style={{ padding: "10px 14px" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                      <div style={{ width: 28, height: 28, borderRadius: 8, background: `${visual.bg}`.startsWith("linear") ? visual.bg : `${visual.bg}22`, display: "grid", placeItems: "center", flexShrink: 0 }}>
-                        <VisualIcon size={13} color={visual.bg.startsWith("linear") ? "#fff" : visual.bg} />
-                      </div>
-                      <span style={{ fontSize: 12.5, fontWeight: 600, color: T.textPrimary, whiteSpace: "nowrap" }}>{d.title}</span>
-                    </div>
+                    {/* The icon is in the Platform column — just the name here. */}
+                    <span style={{ fontSize: 12.5, fontWeight: 600, color: T.textPrimary, whiteSpace: "nowrap" }}>{d.title}</span>
                   </td>
                   <td style={{ padding: "10px 14px", textAlign: "center" }}>
                     <div style={{ width: 26, height: 26, borderRadius: "50%", background: visual.bg, display: "grid", placeItems: "center", margin: "0 auto" }}>
@@ -264,6 +342,115 @@ function DeliverablesTable({ task, deliverables, view }) {
   );
 }
 
+const BACKLOG_SHOWN = 4;
+
+/** "N pending from earlier months" — a tidy callout; click a month to open it. */
+function BacklogStrip({ backlog, total, onOpen }) {
+  const [all, setAll] = useState(false);
+  const months = [...backlog].sort((x, y) => (x.key < y.key ? 1 : -1)); // newest first
+  const shown = all ? months : months.slice(0, BACKLOG_SHOWN);
+  const hidden = months.length - shown.length;
+  const short = (key) => { const [y, m] = key.split("-"); return `${new Date(+y, +m - 1, 1).toLocaleString("en-US", { month: "short" })} '${y.slice(2)}`; };
+  return (
+    <div data-backlog style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", margin: "2px 0 4px", padding: "10px 12px", borderRadius: 12, background: "#fff7f7", border: "1px solid #fde2e2" }}>
+      <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+        <span style={{ width: 30, height: 30, borderRadius: 9, background: "#fee2e2", color: T.red, display: "grid", placeItems: "center", flexShrink: 0 }}><AlertTriangle size={15} strokeWidth={2.2} /></span>
+        <span>
+          <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#991b1b" }}>{total} pending from earlier months</span>
+          <span style={{ display: "block", fontSize: 11, color: "#b4534f" }}>Across {months.length} month{months.length === 1 ? "" : "s"} · click a month to open it</span>
+        </span>
+      </span>
+      <span style={{ flex: 1 }} />
+      <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        {shown.map((b) => (
+          <button key={b.key} type="button" onClick={() => onOpen(b.key)} title={`Open ${monthLabel(b.key, true)} — ${b.pending} pending`} className="tk-backlog-chip"
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 4px 3px 9px", borderRadius: 8, border: "1px solid #fbd5d5", background: "#fff", color: T.textSecondary, fontSize: 11.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>
+            {short(b.key)}
+            <span style={{ minWidth: 20, padding: "1px 6px", borderRadius: 6, background: "#fee2e2", color: T.red, fontSize: 11, fontWeight: 700, textAlign: "center" }}>{b.pending}</span>
+          </button>
+        ))}
+        {(hidden > 0 || all) && months.length > BACKLOG_SHOWN && (
+          <button type="button" onClick={() => setAll((v) => !v)} data-backlog-more
+            style={{ padding: "4px 9px", borderRadius: 8, border: "none", background: "transparent", color: T.red, fontSize: 11.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>
+            {all ? "Show less" : `+${hidden} more`}
+          </button>
+        )}
+      </span>
+      <style>{`.tk-backlog-chip:hover { border-color: #f87171 !important; background: #fff5f5 !important; }`}</style>
+    </div>
+  );
+}
+
+/** The month's deliverables table + "not running" note + earlier-month backlog. */
+function TaskBody({ task, view }) {
+  const { month, setMonth } = useContext(ProofsContext);
+  if (!view) return null;
+  return (
+    <>
+      {!view.inRange && view.items.some((r) => !r.whole) && (
+        <div style={{ marginTop: 12, fontSize: 12, color: T.textMuted, background: T.inputBg, borderRadius: 9, padding: "8px 12px" }}>
+          This contract&apos;s monthly work doesn&apos;t run in {monthLabel(month, true)}.
+        </div>
+      )}
+      {view.items.some((r) => view.inRange || r.whole) && <DeliverablesTable task={task} deliverables={task.deliverables} view={view} />}
+      {view.backlogTotal > 0 && <BacklogStrip backlog={view.backlog} total={view.backlogTotal} onOpen={setMonth} />}
+    </>
+  );
+}
+
+/** Assignee · started · due · monthly reports (+ optional delete). */
+function TaskMeta({ task, startedOn, clientName, showAssignee = true, onDelete, style }) {
+  const { openReports } = useContext(ProofsContext);
+  const isContractTask = !!task.contractId;
+  const item = { display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap" };
+  return (
+    <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 12, color: T.textMuted, alignItems: "center", marginTop: 12, ...style }}>
+      {showAssignee && <span style={item}><User size={12} strokeWidth={1.8} />{task.assignedTo?.name || "Unassigned"}</span>}
+      {startedOn && (
+        <span style={item} title={isContractTask ? "Contract start date" : "Task created on"}>
+          <CalendarClock size={12} strokeWidth={1.8} />{isContractTask ? "Started" : "Created"} {fmtDay(startedOn)}
+        </span>
+      )}
+      <span style={item}><Calendar size={12} strokeWidth={1.8} />{task.dueDate ? `Due ${fmtDay(task.dueDate)}` : "No due date"}</span>
+      {(isContractTask && task.clientId?._id) || onDelete ? <span style={{ flex: 1 }} /> : null}
+      {isContractTask && task.clientId?._id && (
+        <button type="button" data-reports-btn onClick={() => openReports({ clientId: task.clientId._id, clientName })} title="View or add this client's monthly service reports"
+          style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 8, border: `1px solid ${T.border}`, background: "#fff", color: T.textSecondary, fontSize: 11.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+          <FileBarChart2 size={12} color={T.brand} strokeWidth={2} />Monthly reports
+        </button>
+      )}
+      {onDelete && (
+        <button type="button" onClick={onDelete} title="Delete this task" data-task-delete
+          style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 8, border: `1px solid ${T.redBorder}`, background: "#fff", color: T.red, fontSize: 11.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+          <Trash2 size={12} strokeWidth={2} />Delete
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A service opened inside its client group: the row above it already shows the
+ * name, assignee, status, progress and Edit — so only the details live here.
+ */
+function TaskDetails({ task, setDeleteTask }) {
+  const { month } = useContext(ProofsContext);
+  const view = task.deliverables?.length ? taskMonthView(task, month) : null;
+  const clientName = task.clientId?.companyName || task.clientId?.clientName || "";
+  const startedOn = task.contractId?.contractStartDate || task.contractId?.createdAt || task.createdAt;
+  return (
+    <div data-task-details style={{ borderTop: `1px dashed ${T.border}`, padding: "4px 14px 12px", background: "#fcfcfd" }}>
+      {view?.inRange && view.count && (
+        <div style={{ marginTop: 10, fontSize: 11.5, color: T.textMuted }}>
+          <span style={{ fontWeight: 700, color: "#2563eb", background: "#eff6ff", padding: "2px 8px", borderRadius: 99 }}>{monthLabel(month)} · Month {view.index} of {view.count}</span>
+        </div>
+      )}
+      <TaskBody task={task} view={view} />
+      <TaskMeta task={task} startedOn={startedOn} clientName={clientName} showAssignee={false} onDelete={() => setDeleteTask(task)} style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${T.borderLight}` }} />
+    </div>
+  );
+}
+
 function TaskCard({ task, openEditTask, setDeleteTask }) {
   const sm = statusStyle(task.status);
   const StatusIcon = sm.Icon;
@@ -274,7 +461,7 @@ function TaskCard({ task, openEditTask, setDeleteTask }) {
   const avatarLabel = isContractTask ? (clientName || task.title) : task.title;
   const color = hashColor(avatarLabel);
   const displayTitle = contactName && task.title?.startsWith(`${contactName}: `) ? task.title.slice(contactName.length + 2) : task.title;
-  const { month, setMonth, openReports } = useContext(ProofsContext);
+  const { month } = useContext(ProofsContext);
   const { count, label: totalsLabel, amount: totalsAmount } = summarizeTaskDeliverables(task.deliverables);
   // The selected month: its target / done for monthly items, plus what's
   // still pending from earlier months (utils/taskPeriods.js).
@@ -322,44 +509,6 @@ function TaskCard({ task, openEditTask, setDeleteTask }) {
               <p style={{ fontSize: 12.5, color: T.textMuted, lineHeight: 1.6, marginTop: 5 }}>{task.description}</p>
             )}
 
-            {view && !view.inRange && view.items.some((r) => !r.whole) && (
-              <div style={{ marginTop: 12, fontSize: 12, color: T.textMuted, background: T.inputBg, borderRadius: 9, padding: "8px 12px" }}>
-                This contract&apos;s monthly work doesn&apos;t run in {monthLabel(month, true)}.
-              </div>
-            )}
-            {view && view.items.some((r) => view.inRange || r.whole) && <DeliverablesTable task={task} deliverables={task.deliverables} view={view} />}
-            {view?.backlogTotal > 0 && (
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 6, fontSize: 11.5, color: T.red, fontWeight: 600 }}>
-                {view.backlogTotal} pending from earlier months:
-                {view.backlog.map((b) => (
-                  <button key={b.key} type="button" onClick={() => setMonth(b.key)} title={`Open ${monthLabel(b.key, true)}`}
-                    style={{ padding: "2px 8px", borderRadius: 99, border: `1px solid ${T.redBorder}`, background: T.redBg, color: T.red, fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
-                    {monthLabel(b.key)} · {b.pending}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 12, color: T.textMuted, alignItems: "center", marginTop: 12 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 5 }}><User size={12} strokeWidth={1.8} />{task.assignedTo?.name || "Unassigned"}</span>
-              {startedOn && (
-                <span style={{ display: "flex", alignItems: "center", gap: 5 }} title={isContractTask ? "Contract start date" : "Task created on"}>
-                  <CalendarClock size={12} strokeWidth={1.8} />{isContractTask ? "Started" : "Created"} {fmtDay(startedOn)}
-                </span>
-              )}
-              <span style={{ display: "flex", alignItems: "center", gap: 5 }}><Calendar size={12} strokeWidth={1.8} />{task.dueDate ? `Due ${fmtDay(task.dueDate)}` : "No due date"}</span>
-              {isContractTask && task.clientId?._id && (
-                <button
-                  type="button"
-                  data-reports-btn
-                  onClick={() => openReports({ clientId: task.clientId._id, clientName })}
-                  title="View or add this client's monthly service reports"
-                  style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 8, border: `1px solid ${T.border}`, background: "#fff", color: T.textSecondary, fontSize: 11.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
-                >
-                  <FileBarChart2 size={12} color={T.brand} strokeWidth={2} />Monthly reports
-                </button>
-              )}
-            </div>
           </div>
 
           <div style={{ width: 158, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 8 }}>
@@ -395,6 +544,12 @@ function TaskCard({ task, openEditTask, setDeleteTask }) {
                 <Pencil size={13} strokeWidth={2} /> Edit Task
               </button>
             </div>
+          </div>
+
+          {/* Deliverables + footer span the card's full width (below the header and the side panel). */}
+          <div style={{ flexBasis: "100%", minWidth: 0 }} data-task-body>
+            <TaskBody task={task} view={view} />
+            <TaskMeta task={task} startedOn={startedOn} clientName={clientName} />
           </div>
         </div>
       </div>
@@ -451,7 +606,7 @@ function TaskGroup({ icon: Icon, iconColor, iconBg, title, subtitle, tasks, open
 // service stays its own task, so each can be assigned to a different person);
 // open a service to see its full card (deliverables, proof, edit).
 
-const CLIENTS_PER_PAGE = 20;
+const CLIENTS_PER_PAGE = 24;
 const SORTS = [
   { id: "attention", label: "Needs attention" },
   { id: "name", label: "Client name (A–Z)" },
@@ -475,6 +630,8 @@ function ProgressBar({ done, total, color = "#16a34a" }) {
   );
 }
 
+const SVC_GRID = "minmax(0, 2.2fr) minmax(120px, 1fr) minmax(110px, 1fr) minmax(130px, 1.1fr) 84px";
+
 function ServiceRow({ task, open, onToggle, openEditTask, setDeleteTask }) {
   const { month } = useContext(ProofsContext);
   const view = task.deliverables?.length ? taskMonthView(task, month) : null;
@@ -482,7 +639,7 @@ function ServiceRow({ task, open, onToggle, openEditTask, setDeleteTask }) {
   const StatusIcon = sm.Icon;
   return (
     <div data-service-row={serviceTitle(task)} style={{ border: `1px solid ${open ? "#fcd9b0" : T.border}`, borderRadius: 12, background: "#fff", overflow: "hidden" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2.2fr) minmax(120px, 1fr) minmax(110px, 1fr) minmax(130px, 1.1fr) auto", gap: 12, alignItems: "center", padding: "11px 14px" }} className="svc-row">
+      <div style={{ display: "grid", gridTemplateColumns: SVC_GRID, gap: 12, alignItems: "center", padding: "11px 14px" }} className="svc-row">
         <button type="button" onClick={onToggle} style={{ display: "flex", alignItems: "center", gap: 9, border: "none", background: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", textAlign: "left", minWidth: 0 }} aria-expanded={open}>
           <ChevronDown size={15} color={T.textMuted} style={{ transform: open ? "none" : "rotate(-90deg)", transition: "transform .15s", flexShrink: 0 }} />
           <span style={{ minWidth: 0 }}>
@@ -502,15 +659,11 @@ function ServiceRow({ task, open, onToggle, openEditTask, setDeleteTask }) {
           {view?.backlogTotal > 0 && <div style={{ fontSize: 11, color: T.red, fontWeight: 600, marginTop: 3 }}>{view.backlogTotal} pending earlier</div>}
         </div>
         <button type="button" onClick={() => openEditTask(task)} title={task.assignedTo ? "Edit / reassign" : "Assign"}
-          style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "6px 10px", borderRadius: 8, border: `1px solid ${task.assignedTo ? T.border : "#fcd9b0"}`, background: task.assignedTo ? "#fff" : "#fff8ef", color: task.assignedTo ? T.textSecondary : "#c2410c", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>
+          style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, padding: "6px 10px", borderRadius: 8, border: `1px solid ${task.assignedTo ? T.border : "#fcd9b0"}`, background: task.assignedTo ? "#fff" : "#fff8ef", color: task.assignedTo ? T.textSecondary : "#c2410c", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>
           <Pencil size={12} /> {task.assignedTo ? "Edit" : "Assign"}
         </button>
       </div>
-      {open && (
-        <div style={{ padding: "0 12px 12px" }}>
-          <TaskCard task={task} openEditTask={openEditTask} setDeleteTask={setDeleteTask} />
-        </div>
-      )}
+      {open && <TaskDetails task={task} setDeleteTask={setDeleteTask} />}
     </div>
   );
 }
@@ -577,35 +730,75 @@ function ClientTaskGroups({ tasks, openEditTask, setDeleteTask }) {
       {tasks.length === 0 ? (
         <div style={{ padding: "24px 0", textAlign: "center", fontSize: 12.5, color: T.textMuted, border: `1.5px dashed ${T.border}`, borderRadius: 12 }}>No contract-generated tasks</div>
       ) : (
-        <div style={{ display: "grid", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap: 16, alignItems: "start" }} data-client-grid>
           {pageClients.map((c) => {
             const isOpen = Boolean(openClients[c.key]);
             const color = hashColor(c.name);
+            const pct = c.target ? Math.min(100, Math.round((c.done / c.target) * 100)) : 0;
+            const chip = (fg, bg, bd) => ({ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, fontWeight: 700, color: fg, background: bg, border: `1px solid ${bd}`, padding: "3px 9px", borderRadius: 99, whiteSpace: "nowrap" });
+            const dot = (col) => <span style={{ width: 6, height: 6, borderRadius: "50%", background: col, flexShrink: 0 }} />;
+            const barColor = pct >= 100 ? "#16a34a" : color;
             return (
-              <div key={c.key} data-client-group={c.name} style={{ background: "#fff", border: `1.5px solid ${isOpen ? "#fcd9b0" : T.border}`, borderRadius: 14, boxShadow: "0 1px 2px rgba(15,23,42,.04)", overflow: "hidden" }}>
+              <div key={c.key} data-client-group={c.name} className={`tk-client-card${isOpen ? " is-open" : ""}`}
+                style={{ gridColumn: isOpen ? "1 / -1" : "auto", position: "relative", background: "#fff", border: `1px solid ${isOpen ? "#fcd9b0" : "#e6e9ef"}`, borderRadius: 18, boxShadow: isOpen ? "0 12px 32px -12px rgba(15,23,42,.18)" : "0 1px 2px rgba(15,23,42,.04), 0 4px 14px -6px rgba(15,23,42,.08)", overflow: "hidden", transition: "box-shadow .2s, border-color .2s, transform .2s" }}>
+                {/* Thin accent line in the client's colour */}
+                <span aria-hidden style={{ position: "absolute", inset: "0 0 auto 0", height: 3, background: `linear-gradient(90deg, ${color}, color-mix(in srgb, ${color} 35%, #fff))` }} />
                 <button type="button" onClick={() => setOpenClients((m) => ({ ...m, [c.key]: !isOpen }))} aria-expanded={isOpen} data-client-toggle
-                  style={{ width: "100%", display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(150px, 1.2fr) minmax(0, 1.2fr) auto", gap: 14, alignItems: "center", padding: "13px 16px", border: "none", background: isOpen ? "#fffaf3" : "#fff", cursor: "pointer", fontFamily: "inherit", textAlign: "left" }} className="client-row">
-                  <span style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
-                    <span style={{ width: 38, height: 38, borderRadius: 10, background: color, color: "#fff", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{initials(c.name)}</span>
-                    <span style={{ minWidth: 0 }}>
-                      <span style={{ display: "block", fontSize: 14.5, fontWeight: 700, color: T.textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.name}</span>
-                      <span style={{ display: "block", fontSize: 12, color: T.textMuted }}>{c.tasks.length} service{c.tasks.length === 1 ? "" : "s"}{c.contact ? ` · ${c.contact}` : ""}</span>
+                  style={{ width: "100%", height: isOpen ? "auto" : 208, display: "flex", flexDirection: "column", padding: 0, border: "none", background: isOpen ? `linear-gradient(180deg, color-mix(in srgb, ${color} 5%, #fff), #fff)` : "#fff", cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}>
+                  {/* Name */}
+                  <span style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minWidth: 0, padding: "18px 18px 0" }}>
+                    <span style={{ width: 44, height: 44, borderRadius: 13, background: `linear-gradient(135deg, ${color}, color-mix(in srgb, ${color} 70%, #000))`, color: "#fff", display: "grid", placeItems: "center", fontSize: 15, fontWeight: 700, flexShrink: 0, boxShadow: `0 6px 14px -6px ${color}`, textTransform: "uppercase", letterSpacing: ".02em" }}>{initials(c.name)}</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", fontSize: 15.5, fontWeight: 700, color: T.textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", letterSpacing: "-.01em" }} title={c.name}>{c.name}</span>
+                      <span style={{ display: "block", fontSize: 12, color: T.textMuted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 1 }}>
+                        {c.tasks.length} service{c.tasks.length === 1 ? "" : "s"}{c.contact ? ` · ${c.contact}` : ""}
+                      </span>
+                    </span>
+                    <span style={{ width: 30, height: 30, borderRadius: 9, border: `1px solid ${isOpen ? "#fcd9b0" : "#e6e9ef"}`, background: isOpen ? "#fff4e6" : "#fff", display: "grid", placeItems: "center", flexShrink: 0 }}>
+                      <ChevronDown size={16} color={isOpen ? "#e8590c" : T.textMuted} style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
                     </span>
                   </span>
-                  <span style={{ minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 11, color: T.textMuted, marginBottom: 3 }}>{monthLabel(month)} progress</span>
-                    {c.target ? <ProgressBar done={c.done} total={c.target} color={color} /> : <span style={{ fontSize: 12, color: T.textMuted }}>Nothing due this month</span>}
+
+                  {/* This month's progress */}
+                  <span style={{ display: "block", width: "100%", padding: "16px 18px 0" }}>
+                    <span style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8 }}>
+                      <span>
+                        <span style={{ display: "block", fontSize: 10.5, color: T.textMuted, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".06em" }}>{monthLabel(month)}</span>
+                        <span style={{ display: "block", fontSize: 22, fontWeight: 800, color: c.target ? T.textPrimary : T.textMuted, lineHeight: 1.15, marginTop: 2, letterSpacing: "-.02em" }}>{c.target ? `${pct}%` : "—"}</span>
+                      </span>
+                      <span style={{ fontSize: 12, color: T.textMuted, fontWeight: 600, paddingBottom: 3 }}>
+                        {c.target ? <><strong style={{ color: T.textPrimary }}>{c.done}</strong> of {c.target} done</> : "Nothing due this month"}
+                      </span>
+                    </span>
+                    <span style={{ display: "block", height: 6, borderRadius: 99, background: "#eef1f5", overflow: "hidden", marginTop: 8 }}>
+                      <span style={{ display: "block", width: `${pct}%`, height: "100%", background: `linear-gradient(90deg, color-mix(in srgb, ${barColor} 70%, #fff), ${barColor})`, borderRadius: 99, transition: "width .3s" }} />
+                    </span>
                   </span>
-                  <span style={{ display: "flex", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
-                    {c.unassigned > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: "#b45309", background: "#fffbeb", border: "1px solid #fde68a", padding: "2px 8px", borderRadius: 99 }}>{c.unassigned} unassigned</span>}
-                    {c.backlog > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: T.red, background: T.redBg, border: `1px solid ${T.redBorder}`, padding: "2px 8px", borderRadius: 99 }}>{c.backlog} pending earlier</span>}
-                    {c.people.slice(0, 2).map((n) => <span key={n} style={{ fontSize: 11, fontWeight: 600, color: T.textSecondary, background: "#f1f5f9", padding: "2px 8px", borderRadius: 99, display: "inline-flex", alignItems: "center", gap: 4 }}><User size={10} />{n}</span>)}
-                    {c.people.length > 2 && <span style={{ fontSize: 11, color: T.textMuted }}>+{c.people.length - 2}</span>}
+
+                  {/* Footer: health + team */}
+                  <span style={{ marginTop: isOpen ? 16 : "auto", display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "11px 18px", borderTop: "1px solid #f0f2f6", background: isOpen ? "transparent" : "#fbfcfd", minWidth: 0 }}>
+                    <span style={{ display: "flex", gap: 6, minWidth: 0, overflow: "hidden", flex: 1 }}>
+                      {c.unassigned > 0 && <span style={chip("#b45309", "#fffbeb", "#fde68a")}>{dot("#f59e0b")}{c.unassigned} unassigned</span>}
+                      {c.backlog > 0 && <span style={chip(T.red, T.redBg, T.redBorder)} title={`${c.backlog} deliverables pending from earlier months`}>{dot(T.red)}{c.backlog} overdue</span>}
+                      {!c.unassigned && !c.backlog && <span style={chip("#15803d", "#f0fdf4", "#bbf7d0")}>{dot("#16a34a")}On track</span>}
+                    </span>
+                    {c.people.length > 0 ? (
+                      <span style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }} title={c.people.join(", ")}>
+                        {c.people.slice(0, 3).map((n, i) => (
+                          <span key={n} style={{ width: 26, height: 26, borderRadius: "50%", background: hashColor(n), color: "#fff", fontSize: 10, fontWeight: 700, display: "grid", placeItems: "center", border: "2px solid #fff", marginLeft: i ? -8 : 0, textTransform: "uppercase", boxShadow: "0 1px 2px rgba(15,23,42,.15)" }}>{initials(n)}</span>
+                        ))}
+                        {c.people.length > 3 && <span style={{ fontSize: 11, color: T.textMuted, fontWeight: 600, marginLeft: 4 }}>+{c.people.length - 3}</span>}
+                      </span>
+                    ) : (
+                      <span style={{ fontSize: 11.5, color: T.textMuted, flexShrink: 0 }}>No one assigned</span>
+                    )}
                   </span>
-                  <ChevronDown size={18} color={T.textMuted} style={{ transform: isOpen ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
                 </button>
                 {isOpen && (
                   <div style={{ padding: "4px 14px 14px", display: "grid", gap: 8, borderTop: `1px solid ${T.borderLight}`, background: "#fcfcfd" }} data-client-services>
+                    <div className="svc-head" style={{ display: "grid", gridTemplateColumns: SVC_GRID, gap: 12, padding: "8px 14px 0", fontSize: 10.5, fontWeight: 700, color: T.textMuted, textTransform: "uppercase", letterSpacing: ".05em" }}>
+                      <span style={{ paddingLeft: 24 }}>Service</span><span>Assigned to</span><span>Status</span><span>{monthLabel(month)} progress</span><span />
+                    </div>
                     {c.tasks.map((t) => (
                       <ServiceRow key={t._id} task={t} open={openService[c.key] === t._id}
                         onToggle={() => setOpenService((m) => ({ ...m, [c.key]: m[c.key] === t._id ? null : t._id }))}
@@ -630,10 +823,10 @@ function ClientTaskGroups({ tasks, openEditTask, setDeleteTask }) {
         </div>
       )}
       <style>{`
-        .client-row:hover { background: #fffaf3 !important; }
+        .tk-client-card:not(.is-open):hover { transform: translateY(-2px); border-color: #fcd9b0 !important; box-shadow: 0 14px 30px -12px rgba(15,23,42,.22) !important; }
+        .tk-client-card [data-client-toggle]:focus-visible { outline: 2px solid #f7931e; outline-offset: -2px; border-radius: 18px; }
         @media (max-width: 900px) {
-          .client-row { grid-template-columns: 1fr auto !important; }
-          .client-row > span:nth-child(2), .client-row > span:nth-child(3) { grid-column: 1 / -1; }
+          .svc-head { display: none !important; }
           .svc-row { grid-template-columns: 1fr auto !important; }
           .svc-row > *:nth-child(2), .svc-row > *:nth-child(3), .svc-row > *:nth-child(4) { grid-column: 1 / -1; }
         }

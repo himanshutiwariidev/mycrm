@@ -6,6 +6,13 @@ const Client = require("../models/Client");
 const Contract = require("../models/Contract");
 const User = require("../models/User");
 const { SERVICE_CATEGORY_LABELS } = require("../utils/pricingHelpers");
+const { hiddenClientIds, isHiddenClient } = require("../middleware/clientOwnership");
+
+/** The branch manager never sees feedback of the super admin's own clients. */
+const hideFilter = async (user) => {
+  const hidden = await hiddenClientIds(user);
+  return hidden.length ? { client: { $nin: hidden } } : {};
+};
 
 // Client feedback: the super admin creates a link per client and shares it
 // (e.g. in the client's WhatsApp group); anyone with it can leave 1–5 stars and
@@ -42,7 +49,7 @@ exports.createLink = async (req, res) => {
     const { clientId } = req.body;
     if (!mongoose.isValidObjectId(clientId)) return res.status(400).json({ message: "Choose a client" });
     const client = await Client.findById(clientId).select("clientName companyName").lean();
-    if (!client) return res.status(404).json({ message: "Client not found" });
+    if (!client || (await isHiddenClient(req.user, client._id))) return res.status(404).json({ message: "Client not found" });
     const me = await User.findById(req.user.id).select("name").lean();
     const link = await FeedbackLink.create({
       token: crypto.randomBytes(18).toString("base64url"),
@@ -62,7 +69,7 @@ exports.createLink = async (req, res) => {
 exports.listLinks = async (req, res) => {
   try {
     const [links, stats] = await Promise.all([
-      FeedbackLink.find().sort({ createdAt: -1 }).lean(),
+      hideFilter(req.user).then((f) => FeedbackLink.find(f).sort({ createdAt: -1 }).lean()),
       ClientFeedback.aggregate([{ $group: { _id: "$link", count: { $sum: 1 }, sum: { $sum: "$rating" }, lastAt: { $max: "$createdAt" } } }]),
     ]);
     const byLink = new Map(stats.map((s) => [String(s._id), s]));
@@ -77,7 +84,7 @@ exports.listLinks = async (req, res) => {
 exports.setLinkActive = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Link not found" });
-    const link = await FeedbackLink.findByIdAndUpdate(req.params.id, { active: Boolean(req.body.active) }, { new: true }).lean();
+    const link = await FeedbackLink.findOneAndUpdate({ _id: req.params.id, ...(await hideFilter(req.user)) }, { active: Boolean(req.body.active) }, { new: true }).lean();
     if (!link) return res.status(404).json({ message: "Link not found" });
     return res.json({ message: link.active ? "Link turned on" : "Link turned off — it no longer accepts feedback", link: linkShape(link) });
   } catch (error) {
@@ -89,9 +96,10 @@ exports.setLinkActive = async (req, res) => {
 /** GET /api/feedback/responses?clientId= — feedback received, newest first. */
 exports.listResponses = async (req, res) => {
   try {
-    const filter = {};
+    const filter = await hideFilter(req.user);
     if (req.query.clientId) {
       if (!mongoose.isValidObjectId(req.query.clientId)) return res.json({ responses: [] });
+      if (await isHiddenClient(req.user, req.query.clientId)) return res.json({ responses: [] });
       filter.client = req.query.clientId;
     }
     const responses = await ClientFeedback.find(filter).sort({ createdAt: -1 }).limit(1000)
@@ -112,7 +120,7 @@ exports.listResponses = async (req, res) => {
 exports.deleteResponse = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Not found" });
-    const r = await ClientFeedback.findByIdAndDelete(req.params.id);
+    const r = await ClientFeedback.findOneAndDelete({ _id: req.params.id, ...(await hideFilter(req.user)) });
     if (!r) return res.status(404).json({ message: "Not found" });
     return res.json({ message: "Feedback deleted" });
   } catch (error) {

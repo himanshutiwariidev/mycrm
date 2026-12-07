@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { sendAs } = require("../services/mailer");
 const User = require("../models/User");
 const SalarySlip = require("../models/salaryModel");
 const Expense = require("../models/Expense");
@@ -63,35 +64,6 @@ const calculateSalaryBreakdown = ({
 };
 
 const buildSlipNumber = () => `SLIP-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-
-const createTransporter = () => {
-  let nodemailer;
-  try {
-    nodemailer = require("nodemailer");
-  } catch {
-    const error = new Error("Nodemailer is not installed. Run npm install nodemailer in backend.");
-    error.statusCode = 500;
-    throw error;
-  }
-
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
-
-  if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS) {
-    const error = new Error("Email service is not configured. Add SMTP_HOST, SMTP_PORT, SMTP_USER and SMTP_PASS.");
-    error.statusCode = 500;
-    throw error;
-  }
-
-  return nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: Number(SMTP_PORT),
-    secure: process.env.SMTP_SECURE === "true" || Number(SMTP_PORT) === 465,
-    auth: {
-      user: SMTP_USER,
-      pass: SMTP_PASS,
-    },
-  });
-};
 
 const buildSalarySlipHtml = ({ user, slip }) => {
   const totalAllowances = slip.homeAllowance + slip.travelAllowance + slip.otherAllowance;
@@ -373,7 +345,7 @@ exports.downloadSlip = async (req, res) => {
     const slip = await SalarySlip.findById(req.params.id).lean();
     if (!slip) return res.status(404).json({ message: "Slip not found" });
     const isOwn = String(slip.userId) === String(req.user.id);
-    if (!isOwn && !["admin", "hr"].includes(req.user.role)) return res.status(403).json({ message: "Access denied" });
+    if (!isOwn && !["admin", "manager", "hr"].includes(req.user.role)) return res.status(403).json({ message: "Access denied" });
     const user = (await User.findById(slip.userId).select(SLIP_USER_FIELDS).lean()) || { name: "Former employee", email: "" };
     const pdf = await generateSalarySlipPdf({ user, slip });
     res.setHeader("Content-Type", "application/pdf");
@@ -420,7 +392,6 @@ exports.paySalary = async (req, res) => {
       deductions,
     });
 
-    const transporter = createTransporter();
     const slipData = {
       userId: user._id.toString(),
       slipNumber: buildSlipNumber(),
@@ -437,13 +408,11 @@ exports.paySalary = async (req, res) => {
       paidAt: new Date(),
       emailedAt: new Date(),
     };
-    const fromName = process.env.SMTP_FROM_NAME || "Bharat Bizmart CRM";
-    const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER;
     const pdfBuffer = await generateSalarySlipPdf({ user, slip: slipData });
     const safeMonth = salaryMonth.replace(/[^a-z0-9-_]/gi, "-");
 
-    await transporter.sendMail({
-      from: `"${fromName}" <${fromEmail}>`,
+    // From the company mailbox set up by the super admin (Mail Settings), else the .env SMTP.
+    await sendAs(req.user.id, {
       to: user.email,
       subject: `Salary Slip for ${salaryMonth}`,
       html: `

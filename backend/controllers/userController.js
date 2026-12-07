@@ -101,20 +101,26 @@ const BCRYPT_ROUNDS = 12;
 
 // Roles only an admin may hand out.
 const ADMIN_GRANTED_ROLES = ["manager", "salesmanager"];
+const GRANTS_MANAGER_ROLES = ["admin", "manager"];
+
+/** A branch manager may manage every account except a super admin's. */
+async function managerBlocked(req, targetId) {
+  if (req.user.role !== "manager") return false;
+  const target = await User.findById(targetId).select("role").lean();
+  return !target || target.role === "admin";
+}
+const MANAGER_DENIED = "The branch manager can't change the super admin's account";
 
 // ── CREATE USER (admin / HR / manager) ──────────────────────────────────────
 exports.createUser = asyncHandler(async (req, res) => {
   const { name, email, password, role } = req.body;
   const normalizedEmail = String(email || "").trim().toLowerCase();
 
-  // A manager's Users section is scoped to onboarding plain team members —
-  // never sales/hr/admin/another manager, regardless of what the request
-  // body asks for.
-  let resolvedRole = role;
-  if (req.user.role === "manager") {
-    resolvedRole = "user";
-  } else if (ADMIN_GRANTED_ROLES.includes(role) && req.user.role !== "admin") {
-    // Only an admin can grant the manager / sales manager roles (e.g. HR cannot).
+  // The branch manager has the super admin's access here (any role the
+  // validator allows — never "admin"); HR can't grant manager roles.
+  const resolvedRole = role;
+  if (ADMIN_GRANTED_ROLES.includes(role) && !GRANTS_MANAGER_ROLES.includes(req.user.role)) {
+    // Only the super admin / branch manager can grant the manager / sales manager roles (e.g. HR cannot).
     return res.status(403).json({ message: "Only an admin can create a manager or sales manager account" });
   }
 
@@ -166,7 +172,7 @@ exports.getAllUsers = asyncHandler(async (req, res) => {
 exports.getUsersByRole = asyncHandler(async (req, res) => {
   const { role } = req.params;
 
-  if (req.user.role !== "admin" && role !== "sales") {
+  if (!GRANTS_MANAGER_ROLES.includes(req.user.role) && role !== "sales") {
     return res.status(403).json({ message: "Access denied" });
   }
 
@@ -176,12 +182,7 @@ exports.getUsersByRole = asyncHandler(async (req, res) => {
 
 // ── DELETE USER ─────────────────────────────────────────────────────────────
 exports.deleteUser = asyncHandler(async (req, res) => {
-  if (req.user.role === "manager") {
-    const target = await User.findById(req.params.id).select("role");
-    if (!target || target.role !== "user") {
-      return res.status(403).json({ message: "Managers can only manage accounts with the 'user' role" });
-    }
-  }
+  if (await managerBlocked(req, req.params.id)) return res.status(403).json({ message: MANAGER_DENIED });
 
   const deleted = await User.findByIdAndDelete(req.params.id);
   if (deleted?.photo) userPhotoUpload.removeFile(deleted.photo);
@@ -196,17 +197,8 @@ exports.updateUser = asyncHandler(async (req, res) => {
   const updatePayload = { ...req.body };
   delete updatePayload.photo; // handled by POST /:id/photo
 
-  if (req.user.role === "manager") {
-    const target = await User.findById(req.params.id).select("role");
-    if (!target || target.role !== "user") {
-      return res.status(403).json({ message: "Managers can only manage accounts with the 'user' role" });
-    }
-    // Never let a manager promote/demote a user's role out from under them.
-    if (updatePayload.role && updatePayload.role !== "user") {
-      return res.status(403).json({ message: "Managers cannot change a user's role" });
-    }
-  }
-  if (ADMIN_GRANTED_ROLES.includes(updatePayload.role) && req.user.role !== "admin") {
+  if (await managerBlocked(req, req.params.id)) return res.status(403).json({ message: MANAGER_DENIED });
+  if (ADMIN_GRANTED_ROLES.includes(updatePayload.role) && !GRANTS_MANAGER_ROLES.includes(req.user.role)) {
     return res.status(403).json({ message: "Only an admin can make someone a manager or sales manager" });
   }
 
@@ -257,9 +249,9 @@ exports.uploadUserPhoto = asyncHandler(async (req, res) => {
     removeFiles([file]);
     return res.status(404).json({ message: "User not found" });
   }
-  if (req.user.role === "manager" && existing.role !== "user") {
+  if (req.user.role === "manager" && existing.role === "admin") {
     removeFiles([file]);
-    return res.status(403).json({ message: "Managers can only manage accounts with the 'user' role" });
+    return res.status(403).json({ message: MANAGER_DENIED });
   }
 
   let normalized;
@@ -307,9 +299,9 @@ exports.uploadUserDocuments = asyncHandler(async (req, res) => {
     cleanupIncoming();
     return res.status(404).json({ message: "User not found" });
   }
-  if (req.user.role === "manager" && user.role !== "user") {
+  if (req.user.role === "manager" && user.role === "admin") {
     cleanupIncoming();
-    return res.status(403).json({ message: "Managers can only manage accounts with the 'user' role" });
+    return res.status(403).json({ message: MANAGER_DENIED });
   }
 
   if (aadharFile) {
@@ -336,8 +328,8 @@ exports.deleteUserDocument = asyncHandler(async (req, res) => {
   const { docType, docId } = req.body || {};
   const user = await User.findById(req.params.id);
   if (!user) return res.status(404).json({ message: "User not found" });
-  if (req.user.role === "manager" && user.role !== "user") {
-    return res.status(403).json({ message: "Managers can only manage accounts with the 'user' role" });
+  if (req.user.role === "manager" && user.role === "admin") {
+    return res.status(403).json({ message: MANAGER_DENIED });
   }
 
   if (docType === "aadharDoc" && user.aadharDoc?.filename) {

@@ -188,7 +188,7 @@ exports.getFile = async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Not found" });
     const report = await DailyReport.findById(req.params.id).select("user attachments").lean();
     if (!report) return res.status(404).json({ message: "Not found" });
-    if (req.user.role !== "admin" && String(report.user) !== String(req.user.id)) return res.status(403).json({ message: "Access denied" });
+    if (!["admin", "manager"].includes(req.user.role) && String(report.user) !== String(req.user.id)) return res.status(403).json({ message: "Access denied" });
     const file = (report.attachments || []).find((a) => a.filename === req.params.name);
     if (!file) return res.status(404).json({ message: "File not found" });
     const full = path.join(FILE_DIR, path.basename(file.filename));

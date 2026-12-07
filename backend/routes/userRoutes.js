@@ -18,7 +18,7 @@ const {
 
 const authMiddleware = require("../middleware/authMiddleware");
 const adminOnly = require("../middleware/adminOnly");
-const { requireRole } = require("../middleware/roleAccess");
+const { requireRole, requireSuperAdmin } = require("../middleware/roleAccess");
 const { loginValidator, createUserValidator, updateUserValidator } = require("../middleware/validator");
 
 // ── Public: Login ─────────────────────────────────────────────────────────
@@ -38,7 +38,7 @@ router.post("/logout", authMiddleware, logoutUser);
 // bootstrapped via the OTP credential-recovery flow at /api/admin-recovery
 // (see adminRecoveryController.js), which only ever emails the hardcoded
 // recovery address — no unauthenticated bootstrap path exists here anymore.
-router.post("/register-admin", authMiddleware, requireRole("admin"), createUser);
+router.post("/register-admin", authMiddleware, requireSuperAdmin, createUser);
 
 // ── Admin / HR routes ─────────────────────────────────────────────────────
 router.post(

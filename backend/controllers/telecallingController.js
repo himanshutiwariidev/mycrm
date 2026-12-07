@@ -12,7 +12,7 @@ const { logActivity } = require("../utils/activityLogger");
 const { hiddenClientIds } = require("../middleware/clientOwnership");
 
 /**
- * Sales manager: nothing about the clients a super admin handles personally.
+ * Sales manager / branch manager: nothing about the clients a super admin handles personally.
  * Returns a filter on the given client field, or {} for everyone else.
  */
 async function hideFromSalesManager(user, field = "clientId") {
@@ -61,6 +61,30 @@ const defined = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) =
 // ═══════════════════════════════════════════════════════════════════════════
 // Leads (telecaller's calling list)
 // ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * GET /api/telecalling/follow-ups/upcoming — the telecaller's open leads with a
+ * follow-up call in the next 30 minutes (or that just became due), for the
+ * 5-minute and 1-minute reminder popups.
+ */
+exports.upcomingFollowUps = async (req, res) => {
+  try {
+    const now = Date.now();
+    const leads = await TeleLead.find({
+      telecaller: req.user.id,
+      status: { $nin: CLOSED_LEAD_STATUSES },
+      nextFollowUpAt: { $gte: new Date(now - 2 * 60 * 1000), $lte: new Date(now + 30 * 60 * 1000) },
+    })
+      .select("name phone company city requirement status callCount lastOutcome nextFollowUpAt")
+      .sort({ nextFollowUpAt: 1 })
+      .limit(50)
+      .lean();
+    return res.json({ serverTime: new Date(now).toISOString(), leads });
+  } catch (error) {
+    console.error("upcomingFollowUps:", error);
+    return fail(res, 500, "Couldn't load upcoming follow-ups");
+  }
+};
 
 /** GET /api/telecalling/leads — own leads (admin: any, or ?telecaller=). */
 exports.listLeads = async (req, res) => {
@@ -252,7 +276,7 @@ exports.importLeads = async (req, res) => {
 exports.updateLead = async (req, res) => {
   try {
     if (!isId(req.params.id)) return fail(res, 404, "Lead not found");
-    const scope = req.user.role === "admin" ? {} : { telecaller: req.user.id };
+    const scope = ["admin", "manager"].includes(req.user.role) ? { ...(await hideFromSalesManager(req.user)) } : { telecaller: req.user.id };
     const data = defined(LEAD_FIELDS(req.body));
     if (data.name === "") return fail(res, 400, "Lead name is required");
     if (req.body.nextFollowUpAt !== undefined) data.nextFollowUpAt = parseDate(req.body.nextFollowUpAt);
@@ -639,7 +663,7 @@ exports.adminMeetings = async (req, res) => {
 exports.updateMeetingStatus = async (req, res) => {
   try {
     if (!isId(req.params.id)) return fail(res, 404, "Meeting not found");
-    const scope = ["admin", "salesmanager"].includes(req.user.role) ? {} : { salesPerson: req.user.id };
+    const scope = ["admin", "salesmanager", "manager"].includes(req.user.role) ? {} : { salesPerson: req.user.id };
     const meeting = await Meeting.findOne({ _id: req.params.id, kind: "client", ...scope, ...(await hideFromSalesManager(req.user)) });
     if (!meeting) return fail(res, 404, "Meeting not found");
 

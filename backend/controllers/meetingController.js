@@ -1,6 +1,13 @@
 const Meeting = require("../models/Meeting");
 const ClientVisit = require("../models/ClientVisit");
 const CallLog = require("../models/CallLog");
+const { hiddenClientIds } = require("../middleware/clientOwnership");
+
+// The branch manager never sees meetings with the super admin's own clients.
+const hideFilter = async (user) => {
+  const hidden = await hiddenClientIds(user);
+  return hidden.length ? { clientId: { $nin: hidden } } : {};
+};
 
 exports.createMeeting = async (req, res) => {
   try {
@@ -29,7 +36,7 @@ exports.createMeeting = async (req, res) => {
 
 exports.getMeetings = async (req, res) => {
   try {
-    const meetings = await Meeting.find()
+    const meetings = await Meeting.find(await hideFilter(req.user))
       .populate("createdBy", "name email")
       .populate("salesPerson", "name")
       .sort({ meetingDate: 1 });
@@ -43,8 +50,8 @@ exports.getMeetings = async (req, res) => {
 exports.updateMeeting = async (req, res) => {
   try {
     const { title, meetingDate, description, location, attendees } = req.body;
-    const meeting = await Meeting.findByIdAndUpdate(
-      req.params.id,
+    const meeting = await Meeting.findOneAndUpdate(
+      { _id: req.params.id, ...(await hideFilter(req.user)) },
       { title, meetingDate, description, location, attendees },
       { new: true, runValidators: true }
     ).populate("createdBy", "name email");
@@ -62,7 +69,7 @@ exports.updateMeeting = async (req, res) => {
 
 exports.deleteMeeting = async (req, res) => {
   try {
-    const meeting = await Meeting.findByIdAndDelete(req.params.id);
+    const meeting = await Meeting.findOneAndDelete({ _id: req.params.id, ...(await hideFilter(req.user)) });
     if (!meeting) {
       return res.status(404).json({ message: "Meeting not found" });
     }

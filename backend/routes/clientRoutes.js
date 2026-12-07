@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const clientController = require("../controllers/clientController");
 const authMiddleware = require("../middleware/authMiddleware");
-const { requireRole } = require("../middleware/roleAccess");
+const { requireRole, requireSuperAdmin } = require("../middleware/roleAccess");
 const salesDashboardController = require("../controllers/salesDashboardController");
 // Row-level guards: a sales person (or assigned user) may only touch clients
 // they own — admin passes straight through. See middleware/clientOwnership.js.
@@ -19,9 +19,10 @@ const workProgressViewAccess = requireRole("admin", "salesmanager", "sales", "us
 
 // Dashboard Stats (must come before "/:id"). Company-wide figures — admin
 // only; a sales person gets their own scoped view from /sales-dashboard.
-router.get("/dashboard-stats", authMiddleware, requireRole("admin"), clientController.getDashboardStats);
-router.get("/monthly-payments", authMiddleware, requireRole("admin"), clientController.getMonthlyClientPayments);
-router.get("/activity/all", authMiddleware, requireRole("admin"), clientController.getAllActivity);
+// The super admin dashboard — not for the branch manager.
+router.get("/dashboard-stats", authMiddleware, requireSuperAdmin, clientController.getDashboardStats);
+router.get("/monthly-payments", authMiddleware, requireSuperAdmin, clientController.getMonthlyClientPayments);
+router.get("/activity/all", authMiddleware, requireSuperAdmin, clientController.getAllActivity);
 // Sales person: their own book. Sales manager / admin: ?salesPerson=<id>, or the whole team.
 router.get("/sales-dashboard", authMiddleware, requireRole("sales", "salesmanager", "admin"), salesDashboardController.getSalesDashboard);
 router.get("/sales-team", authMiddleware, requireRole("salesmanager", "admin"), salesDashboardController.getSalesTeam);
@@ -40,8 +41,8 @@ router.get("/:id", authMiddleware, clientViewAccess, salesManagerClient, clientC
 router.put("/:id", authMiddleware, clientAccess, ownClient, clientController.updateClient);
 router.delete("/:id", authMiddleware, clientAccess, ownClient, clientController.deleteClient);
 // Activity timeline: super admin only (shown on the super admin dashboard).
-router.get("/:id/activity", authMiddleware, requireRole("admin"), clientController.getClientActivity);
-router.put("/:id/assign", authMiddleware, requireRole("admin"), clientController.assignUserToClient);
+router.get("/:id/activity", authMiddleware, requireRole("admin"), ownClient, clientController.getClientActivity);
+router.put("/:id/assign", authMiddleware, requireRole("admin"), ownClient, clientController.assignUserToClient);
 router.get("/:id/remarks", authMiddleware, clientViewAccess, salesManagerClient, clientController.getRemarks);
 router.post("/:id/remarks", authMiddleware, clientViewAccess, salesManagerClient, clientController.addRemark);
 router.get("/:id/work-progress", authMiddleware, workProgressViewAccess, salesManagerClient, clientController.getWorkProgress);

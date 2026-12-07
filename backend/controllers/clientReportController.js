@@ -40,7 +40,7 @@ exports.shareReport = async (req, res) => {
     const periodLabel = periodLabelOf(report.period);
     const message = typeof req.body.message === "string" ? req.body.message.trim().slice(0, 2000) : "";
 
-    await clientService.sendMonthlyReportEmail({ client, contract, serviceLabel, periodLabel, report, filePath, message });
+    await clientService.sendMonthlyReportEmail({ client, contract, serviceLabel, periodLabel, report, filePath, message, senderId: req.user.id });
 
     const actor = (await User.findById(req.user.id).select("name").lean())?.name || "Someone";
     await logActivity(client._id, "report_shared", `${serviceLabel} report for ${periodLabel} emailed to ${client.email} by ${actor}`, { reportId: report._id, contractId: report.contractId });
@@ -105,9 +105,9 @@ const VIEW_ONLY_ROLES = { admin: "Super admin", salesmanager: "Sales manager" };
 
 async function canAccessClient(user, clientId) {
   if (!mongoose.isValidObjectId(clientId)) return false;
-  if (["admin", "manager"].includes(user.role)) return Client.exists({ _id: clientId }).then(Boolean);
-  // Sales manager: any client except the ones a super admin handles personally.
-  if (user.role === "salesmanager") return Client.exists({ _id: clientId, ...(await clientFilterFor(user)) }).then(Boolean);
+  if (user.role === "admin") return Client.exists({ _id: clientId }).then(Boolean);
+  // Sales manager / branch manager: any client except the ones a super admin handles personally.
+  if (["salesmanager", "manager"].includes(user.role)) return Client.exists({ _id: clientId, ...(await clientFilterFor(user)) }).then(Boolean);
   const client = await Client.findById(clientId).select("salesPerson assignedUser").lean();
   if (!client) return false;
   if (user.role === "sales") return String(client.salesPerson || "") === String(user.id);

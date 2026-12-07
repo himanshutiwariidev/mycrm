@@ -41,7 +41,7 @@ function App() {
         <Route
           path="/clients/:clientId/contracts/new"
           element={
-            <ProtectedRoute roles={["admin", "salesmanager", "sales", "user"]}>
+            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "user"]}>
               <ContractBuilderPage />
             </ProtectedRoute>
           }
@@ -50,7 +50,7 @@ function App() {
         <Route
           path="/clients/:clientId/contracts/:contractId/edit"
           element={
-            <ProtectedRoute roles={["admin", "salesmanager", "sales", "user"]}>
+            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "user"]}>
               <ContractBuilderPage />
             </ProtectedRoute>
           }
@@ -77,7 +77,7 @@ function App() {
         <Route
           path="/clients"
           element={
-            <ProtectedRoute roles={["admin", "salesmanager", "sales", "user"]}>
+            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "user"]}>
               <ClientsHome />
             </ProtectedRoute>
           }
@@ -86,7 +86,7 @@ function App() {
         <Route
           path="/clients/:clientId"
           element={
-            <ProtectedRoute roles={["admin", "salesmanager", "sales", "user"]}>
+            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "user"]}>
               <ClientDetailPage />
             </ProtectedRoute>
           }

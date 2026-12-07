@@ -12,10 +12,13 @@ const User = require("../models/User");
  * reminders just by knowing the id. Admin (and any role not listed below)
  * passes straight through — this only ever narrows sales/user/sales-manager access.
  *
- * Sales manager: the whole sales team's clients, but never the clients a super
- * admin handles personally (an admin set as the client's sales person) — those,
- * and everything under them, stay private to the admins.
+ * Sales manager and branch manager: every client, but never the clients a
+ * super admin handles personally (an admin set as the client's sales person) —
+ * those, and everything under them, stay private to the admins.
  */
+/** Roles that see all clients except the super admin's own. */
+const TEAM_WIDE_ROLES = ["salesmanager", "manager"];
+const isTeamWide = (user) => TEAM_WIDE_ROLES.includes(user?.role);
 const OWNER_FIELD_BY_ROLE = {
   sales: "salesPerson",
   user: "assignedUser",
@@ -28,7 +31,7 @@ function privateOwnerIds() {
 
 /** Mongo filter on Client for what this user may see, or null when unrestricted (admin). */
 async function ownerFilter(user) {
-  if (user?.role === "salesmanager") return { salesPerson: { $nin: await privateOwnerIds() } };
+  if (isTeamWide(user)) return { salesPerson: { $nin: await privateOwnerIds() } };
   // A team member (role "user") sees only the clients a super admin assigned
   // to them for work — including the super admin's own clients, so the
   // deliverables they were given stay visible. Nothing beyond their assignment.
@@ -44,12 +47,12 @@ async function getOwnedClientIds(user) {
 }
 
 /**
- * Clients a sales manager must not see (the ones a super admin handles
- * personally) — for collections keyed by clientId (meetings, visits, leads).
- * Empty for every other role.
+ * Clients a sales manager / branch manager must not see (the ones a super
+ * admin handles personally) — for collections keyed by clientId (meetings,
+ * visits, leads, tasks, feedback…). Empty for every other role.
  */
 async function hiddenClientIds(user) {
-  if (user?.role !== "salesmanager") return [];
+  if (!isTeamWide(user)) return [];
   return Client.distinct("_id", { salesPerson: { $in: await privateOwnerIds() } });
 }
 
@@ -87,13 +90,22 @@ const clientFromContractParam = async (req) =>
 const clientFromReminderParam = async (req) =>
   (await PaymentReminder.findById(req.params.id).select("clientId").lean())?.clientId;
 
+/** True when `clientId` is one of the super admin's own clients and `user` must not see it. */
+async function isHiddenClient(user, clientId) {
+  if (!isTeamWide(user) || !clientId) return false;
+  return Boolean(await Client.exists({ _id: clientId, salesPerson: { $in: await privateOwnerIds() } }));
+}
+
 module.exports = {
+  TEAM_WIDE_ROLES,
+  isTeamWide,
+  isHiddenClient,
   getOwnedClientIds,
   clientFilterFor: ownerFilter,
   privateOwnerIds,
   hiddenClientIds,
-  // Only narrows the sales manager (others are checked in the controller).
-  salesManagerClient: (req, res, next) => (req.user?.role === "salesmanager" ? requireOwnClient(clientFromParam)(req, res, next) : next()),
+  // Only narrows the sales manager / branch manager (others are checked in the controller).
+  salesManagerClient: (req, res, next) => (isTeamWide(req.user) ? requireOwnClient(clientFromParam)(req, res, next) : next()),
   ownClient: requireOwnClient(clientFromParam),
   ownClientInBody: requireOwnClient(clientFromBody),
   ownClientsInBody: requireOwnClient(clientsFromBodyIds),

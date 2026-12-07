@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const IssuedLetter = require("../models/IssuedLetter");
 const User = require("../models/User");
 const { generateLetterPdf, LETTER_TYPES } = require("../services/letterPdf");
-const { createTransporter } = require("../services/clientService");
+const { sendAs } = require("../services/mailer");
 const { COMPANY } = require("../utils/company");
 
 const SALUTATIONS = ["Mr.", "Ms.", "Mrs.", ""];
@@ -60,7 +60,7 @@ function sendPdf(res, buffer, name, inline) {
   return res.end(buffer);
 }
 
-async function emailLetter(letter) {
+async function emailLetter(letter, senderId) {
   if (!letter.recipientEmail) {
     const error = new Error("No email address for this person");
     error.statusCode = 400;
@@ -68,11 +68,8 @@ async function emailLetter(letter) {
   }
   const meta = LETTER_TYPES[letter.type];
   const pdf = await generateLetterPdf(letter);
-  const transporter = createTransporter();
-  const fromName = process.env.SMTP_FROM_NAME || COMPANY.name;
-  const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER;
-  await transporter.sendMail({
-    from: `"${fromName}" <${fromEmail}>`,
+  // From the company mailbox set up by the super admin (Mail Settings), else the .env SMTP.
+  await sendAs(senderId, {
     to: letter.recipientEmail,
     subject: `${meta.title} - ${COMPANY.name}`,
     html: `
@@ -84,7 +81,7 @@ async function emailLetter(letter) {
         </div>
       </div>`,
     attachments: [{ filename: fileName(letter), content: pdf, contentType: "application/pdf" }],
-  });
+  }, { defaultName: COMPANY.name });
   letter.emailedAt = new Date();
   await letter.save();
 }
@@ -137,7 +134,7 @@ exports.createLetter = async (req, res) => {
     let emailNote = "";
     if (req.body.sendEmail) {
       try {
-        await emailLetter(letter);
+        await emailLetter(letter, req.user.id);
         emailNote = ` and emailed to ${letter.recipientEmail}`;
       } catch (err) {
         emailNote = ` (email not sent: ${err.message})`;
@@ -182,7 +179,7 @@ exports.emailLetterById = async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Letter not found" });
     const letter = await IssuedLetter.findById(req.params.id);
     if (!letter) return res.status(404).json({ message: "Letter not found" });
-    await emailLetter(letter);
+    await emailLetter(letter, req.user.id);
     return res.json({ message: `Emailed to ${letter.recipientEmail}`, letter });
   } catch (error) {
     console.error("Error emailing letter:", error);

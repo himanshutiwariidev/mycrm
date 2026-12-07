@@ -17,6 +17,7 @@ router.put("/leads/:id", requireRole("telecaller", "admin"), c.updateLead);
 router.post("/leads/:id/calls", requireRole("telecaller"), c.logCall);
 router.get("/calls", requireRole("telecaller", "admin", "salesmanager"), c.listCalls);
 router.get("/stats", requireRole("telecaller"), c.myStats);
+router.get("/follow-ups/upcoming", requireRole("telecaller"), c.upcomingFollowUps);
 router.get("/meetings/booked", requireRole("telecaller"), c.bookedMeetings);
 router.get("/sales-people", requireRole("salesmanager", "admin"), c.salesPeople);
 

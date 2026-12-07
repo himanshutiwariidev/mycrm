@@ -2,6 +2,7 @@ const nodemailer = require("nodemailer");
 const PDFDocument = require("pdfkit");
 const fs = require("fs");
 const path = require("path");
+const { sendAs } = require("./mailer");
 
 const createTransporter = () => {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
@@ -718,20 +719,18 @@ const buildPaymentReminderEmailHtml = ({ client, reminder, contract }) => {
   `;
 };
 
-const sendContractEmail = async ({ client, contract }) => {
+// Sent from the company mailbox the super admin set up in Mail Settings (or
+// the .env SMTP). `senderId` (who triggered it) only shapes the error text.
+const sendContractEmail = async ({ client, contract, senderId }) => {
   try {
     console.log("Attempting to send contract email to:", client.email);
-    const transporter = createTransporter();
-    const fromName = process.env.SMTP_FROM_NAME || "Automated mail";
-    const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER;
 
     console.log("Generating PDF for contract:", contract.contractNumber);
     const pdfBuffer = await generateContractPdf({ client, contract });
     const safeName = contract.projectName.replace(/[^a-z0-9-_]/gi, "-");
 
     console.log("Sending email with attachment to:", client.email);
-    const result = await transporter.sendMail({
-      from: `"${fromName}" <${fromEmail}>`,
+    const result = await sendAs(senderId, {
       to: client.email,
       subject: `Project Contract: ${contract.projectName} - ${formatCurrency(contract.projectAmount, contract.currency)}`,
       text: buildContractEmailText({ client }),
@@ -743,7 +742,7 @@ const sendContractEmail = async ({ client, contract }) => {
           contentType: "application/pdf",
         },
       ],
-    });
+    }, { defaultName: "Automated mail" });
 
     console.log("Email sent successfully, messageId:", result.messageId);
     return {
@@ -754,19 +753,14 @@ const sendContractEmail = async ({ client, contract }) => {
   } catch (error) {
     console.error("Failed to send contract email:", error);
     const err = new Error(`Failed to send contract email: ${error.message}`);
-    err.statusCode = 500;
+    err.statusCode = error.statusCode || 500;
     throw err;
   }
 };
 
-const sendPaymentReminderEmail = async ({ client, reminder, contract }) => {
+const sendPaymentReminderEmail = async ({ client, reminder, contract, senderId }) => {
   try {
-    const transporter = createTransporter();
-    const fromName = process.env.SMTP_FROM_NAME || "Bharat Bizmart CRM";
-    const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER;
-
-    const result = await transporter.sendMail({
-      from: `"${fromName}" <${fromEmail}>`,
+    const result = await sendAs(senderId, {
       to: client.email,
       subject: `${reminder.reminderType === "final-reminder" ? "Final Payment Reminder" : "Payment Reminder"}: ${formatCurrency(reminder.amountDue, reminder.currency)} due${contract?.projectName ? ` — ${contract.projectName}` : ` - Invoice ${reminder.invoiceNumber || "N/A"}`}`,
       html: buildPaymentReminderEmailHtml({ client, reminder, contract }),
@@ -779,7 +773,7 @@ const sendPaymentReminderEmail = async ({ client, reminder, contract }) => {
     };
   } catch (error) {
     const err = new Error(`Failed to send payment reminder email: ${error.message}`);
-    err.statusCode = 500;
+    err.statusCode = error.statusCode || 500;
     throw err;
   }
 };
@@ -814,12 +808,9 @@ const clientEmailHtml = ({ heading, subheading, greeting, intro, rows = [], mess
       </div>
     </div>`;
 
-const sendClientMail = async ({ client, subject, html, attachments }) => {
+const sendClientMail = async ({ client, subject, html, attachments, senderId }) => {
   try {
-    const transporter = createTransporter();
-    const fromName = process.env.SMTP_FROM_NAME || "Bharat Bizmart CRM";
-    const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER;
-    const result = await transporter.sendMail({ from: `"${fromName}" <${fromEmail}>`, to: client.email, subject, html, attachments });
+    const result = await sendAs(senderId, { to: client.email, subject, html, attachments });
     return { success: true, messageId: result.messageId, sentAt: new Date() };
   } catch (error) {
     const err = new Error(`Failed to send the email: ${error.message}`);
@@ -831,12 +822,13 @@ const sendClientMail = async ({ client, subject, html, attachments }) => {
 const fmtLongDate = (d) => new Date(d).toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric" });
 
 /** The contract is up for renewal on `renewalDate` — email the client. */
-const sendRenewalReminderEmail = ({ client, contract, renewalDate, amount, services, message }) => {
+const sendRenewalReminderEmail = ({ client, contract, renewalDate, amount, services, message, senderId }) => {
   const project = `${escapeHtml(contract.projectName)}${contract.contractNumber ? ` (${escapeHtml(contract.contractNumber)})` : ""}`;
   const due = renewalDate ? new Date(renewalDate) : null;
   const passed = due && due < new Date(new Date().toDateString());
   return sendClientMail({
     client,
+    senderId,
     subject: `Renewal Reminder: ${contract.projectName}${due ? ` — ${passed ? "expired" : "renews"} on ${fmtLongDate(due)}` : ""}`,
     html: clientEmailHtml({
       heading: "Renewal Reminder",
@@ -860,10 +852,11 @@ const sendRenewalReminderEmail = ({ client, contract, renewalDate, amount, servi
 };
 
 /** Share one monthly report: the file as an attachment, or the link. */
-const sendMonthlyReportEmail = ({ client, contract, serviceLabel, periodLabel, report, filePath, message }) => {
+const sendMonthlyReportEmail = ({ client, contract, serviceLabel, periodLabel, report, filePath, message, senderId }) => {
   const isLink = report.kind === "link";
   return sendClientMail({
     client,
+    senderId,
     subject: `${serviceLabel} Report — ${periodLabel}${contract?.projectName ? ` · ${contract.projectName}` : ""}`,
     html: clientEmailHtml({
       heading: `${escapeHtml(serviceLabel)} Report`,

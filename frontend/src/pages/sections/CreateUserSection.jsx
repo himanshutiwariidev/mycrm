@@ -11,11 +11,10 @@ export default function CreateUserSection({
   showPw,
   setShowPw,
 }) {
-  // A manager's Users section may only onboard plain team members — the
-  // dropdown is locked to "User" rather than just defaulting to it, since
-  // the backend also rejects any other role from a manager caller.
+  // Admin and branch manager can create every role (never "admin" itself —
+  // the server refuses it); HR can't create manager / sales manager accounts.
   const actingRole = localStorage.getItem("role");
-  const isManager = actingRole === "manager";
+  const canGrantManagers = actingRole === "admin" || actingRole === "manager";
 
   return (
     <div className="fade-up" style={{ maxWidth: 740 }}>
@@ -34,26 +33,17 @@ export default function CreateUserSection({
                 <FieldIcon icon={Shield} />
                 <select
                   className="inp"
-                  style={{ ...baseInp, appearance: "none", ...(isManager ? { opacity: 0.65, cursor: "not-allowed" } : {}) }}
-                  value={isManager ? "user" : userForm.role}
-                  disabled={isManager}
+                  style={{ ...baseInp, appearance: "none" }}
+                  value={userForm.role}
                   onChange={e => setUserForm({ ...userForm, role: e.target.value })}
                 >
                   <option value="user">User</option>
-                  {!isManager && (
-                    <>
-                      <option value="manager">Manager</option>
-                      <option value="admin">Admin</option>
-                      <option value="hr">HR</option>
-                      <option value="sales">Sales</option>
-                      {actingRole === "admin" && <option value="salesmanager">Sales Manager</option>}
-                      <option value="telecaller">Telecaller</option>
-                    </>
-                  )}
+                  {canGrantManagers && <option value="manager">Manager</option>}
+                  <option value="hr">HR</option>
+                  <option value="sales">Sales</option>
+                  {canGrantManagers && <option value="salesmanager">Sales Manager</option>}
+                  <option value="telecaller">Telecaller</option>
                 </select>
-                {isManager && (
-                  <p style={{ fontSize: 11.5, color: T.textMuted, marginTop: 6 }}>Managers can only create User accounts.</p>
-                )}
               </div>
             </FormField>
             <FormField label="Email Address" span2>

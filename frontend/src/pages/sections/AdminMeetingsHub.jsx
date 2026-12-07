@@ -42,7 +42,7 @@ export function ClientMeetingsPanel({ startUnassigned = false, visitsBase }) {
   const [updating, setUpdating] = useState(null);
   const [assigning, setAssigning] = useState(null);
   // Only the super admin may delete a client meeting.
-  const canDelete = localStorage.getItem("role") === "admin";
+  const canDelete = ["admin", "manager"].includes(localStorage.getItem("role"));
   const [deleting, setDeleting] = useState(null);
 
   const confirmDelete = async () => {

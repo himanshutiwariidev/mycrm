@@ -191,9 +191,9 @@ export default function ClientDetailPage() {
   const { categories } = useClientCategories();
   // "Back to Clients" returns to the Clients section inside each role's own
   // dashboard (with its sidebar/tabs) — never the bare /clients page.
-  const backPath = { admin: "/admin?tab=clients", salesmanager: "/sales-manager?view=clients", sales: "/sales?view=clients", user: "/dashboard?tab=clients" }[userRole] || "/clients";
+  const backPath = { admin: "/admin?tab=clients", manager: "/manager?tab=clients", salesmanager: "/sales-manager?view=clients", sales: "/sales?view=clients", user: "/dashboard?tab=clients" }[userRole] || "/clients";
   const userId = localStorage.getItem("userId");
-  const isAdmin = userRole === "admin";
+  const isAdmin = userRole === "admin" || userRole === "manager"; // branch manager: same rights (super admin's own clients never reach them)
 
   // `quiet`: refresh the data without the loading skeleton (keeps open panels as they are).
   const loadAll = async ({ quiet = false } = {}) => {
@@ -379,7 +379,7 @@ export default function ClientDetailPage() {
     client.leadSource, salesName, addressLine,
   ].filter((v) => !v).length;
   // Emailing the client (payment / renewal reminders, monthly reports): the sales side.
-  const canEmailClient = ["admin", "salesmanager", "sales"].includes(userRole);
+  const canEmailClient = ["admin", "manager", "salesmanager", "sales"].includes(userRole);
   const sectionNav = [
     { id: "contracts", label: "Contracts", count: contracts.length },
     { id: "deliverables", label: "Deliverables", count: groupedDeliverables.length },

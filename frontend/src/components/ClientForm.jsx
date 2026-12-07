@@ -250,7 +250,7 @@ const ClientForm = ({ client, onSuccess, onCancel }) => {
         if (userRole === "salesmanager" && userId && !team.some((u) => u._id === userId)) {
           team = [{ _id: userId, name: `${userName || "Me"} (me — sales manager)` }, ...team];
         }
-        if (userRole === "admin") {
+        if (userRole === "admin" || userRole === "manager") {
           const managers = await getUsersByRole("salesmanager").then((r) => r.data || []).catch(() => []);
           team = [...team, ...managers.filter((m) => !team.some((u) => u._id === m._id)).map((m) => ({ ...m, name: `${m.name} (Sales Manager)` }))];
         }

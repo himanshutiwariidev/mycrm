@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   Briefcase, Building2, CalendarClock, ClipboardList, Clock,
   FileText, Headset, KeyRound, Laptop, MessageSquareHeart, Layers, LayoutDashboard, NotebookPen, MapPin, Plus, Receipt, Target, UserPlus, Users, Wifi,
+  Mail,
 } from "lucide-react";
 import API from "../../services/api";
 
@@ -66,13 +67,13 @@ export default function useAdminDashboard() {
     totalExpenses: 0,
     netProfit: 0,
   });
-  // A manager's Dashboard tab is disabled (see ROLE_TABS/TABS below), so
-  // land them on Tasks instead of a section they can't click into.
+  // The branch manager has no Dashboard (the super admin's business overview),
+  // so they land on Clients.
   // ?tab=clients (etc.) opens that section directly — e.g. "Back to Clients"
   // from a client page lands here with the sidebar, not on a bare page.
   // The Dashboard (business overview) is the super admin's only — every other
   // role lands on its own first section.
-  const defaultTab = { manager: "tasks", hr: "hrDashboard", sales: "clients" }[localStorage.getItem("role")] || "dashboard";
+  const defaultTab = { manager: "clients", hr: "hrDashboard", sales: "clients" }[localStorage.getItem("role")] || "dashboard";
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get("tab") || defaultTab);
   const [toast, setToast] = useState(null);
   const [showPw, setShowPw] = useState(false);
@@ -847,6 +848,8 @@ export default function useAdminDashboard() {
     { id: "expenses", label: "Expenses", Icon: Receipt, section: "finance", color: "#16a34a" },
     { id: "recharges", label: "Recharges", Icon: Wifi, section: "finance", color: "#0284c7" },
     { id: "subscriptions", label: "Subscriptions", Icon: Layers, section: "finance", color: "#7c3aed" },
+    // Settings — the company mailbox all CRM emails go from (super admin only)
+    { id: "mailSettings", label: "Mail Settings", Icon: Mail, section: "settings", color: "#2563eb" },
     // Quick Create
     { id: "createTask", label: "New Task", Icon: Plus, section: "actions", color: "#0891b2" },
     { id: "createProject", label: "New Credential", Icon: Plus, section: "actions", color: "#0f766e" },
@@ -855,12 +858,11 @@ export default function useAdminDashboard() {
     { id: "createUser", label: "New User", Icon: UserPlus, section: "actions", color: "#db2777" },
   ];
 
-  // Manager: sees every sidebar entry (per spec), but only the Task and
-  // User sections are actually clickable — everything else renders
-  // disabled. Keep this as an explicit branch rather than falling through
-  // to the "unknown role" fallback below, which grants full admin-like
-  // access and would otherwise silently over-privilege a manager.
-  const MANAGER_ENABLED_IDS = new Set(["tasks", "createTask", "users", "createUser"]);
+  // Branch manager: everything the super admin has, except the super admin's
+  // Dashboard and Mail Settings (and, server-side, the super admin's own
+  // clients). Kept as an explicit branch rather than the "unknown role"
+  // fallback below.
+  const MANAGER_HIDDEN_IDS = new Set(["dashboard", "mailSettings"]);
 
   // A manager's own home (ID card + details) and daily report (the admin-only "Daily Reports" stays disabled for them).
   const MANAGER_OWN_TABS = [
@@ -868,7 +870,7 @@ export default function useAdminDashboard() {
     { id: "myDailyReport", label: "My Daily Report", Icon: NotebookPen, section: "overview", color: "#0891b2" },
   ];
   const TABS = role === "manager"
-    ? [...ALL_TABS.map((t) => ({ ...t, disabled: !MANAGER_ENABLED_IDS.has(t.id) })), ...MANAGER_OWN_TABS]
+    ? [...MANAGER_OWN_TABS, ...ALL_TABS.filter((t) => !MANAGER_HIDDEN_IDS.has(t.id))]
     : ROLE_TABS[role] || ALL_TABS; // fallback to admin-like access if role is missing/unknown
 
   const currentLabel = TABS.find(t => t.id === tab)?.label || "Dashboard";

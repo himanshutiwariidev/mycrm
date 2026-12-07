@@ -182,7 +182,7 @@ const PaymentManager = ({ contract, onUpdated }) => {
   // Bad debt: null = closed, otherwise the reason being typed.
   const [badDebtReason, setBadDebtReason] = useState(null);
   const [badDebtSaving, setBadDebtSaving] = useState(false);
-  const canWriteOff = ["admin", "salesmanager"].includes(localStorage.getItem("role"));
+  const canWriteOff = ["admin", "manager", "salesmanager"].includes(localStorage.getItem("role"));
   const contractClientId = contract?.clientId?._id || contract?.clientId;
 
   const handleChange = (e) => {

@@ -165,7 +165,7 @@ export default function DailyReportsSection() {
           <div style={{ width: 40, height: 40, borderRadius: 12, display: "grid", placeItems: "center", background: "#eff6ff", color: "#2563eb" }}><NotebookPen size={19} /></div>
           <div>
             <h2 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 19, color: T.textPrimary, margin: 0 }}>Daily Reports</h2>
-            <p style={{ fontSize: 12.5, color: T.textMuted, margin: "3px 0 0" }}>What each employee worked on. Only you (super admin) can see these.</p>
+            <p style={{ fontSize: 12.5, color: T.textMuted, margin: "3px 0 0" }}>What each employee worked on. Only the super admin and branch manager can see these.</p>
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>

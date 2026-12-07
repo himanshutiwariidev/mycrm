@@ -24,6 +24,7 @@ import EmployeeHome from "../components/EmployeeHome";
 import MySalarySlips from "../components/MySalarySlips";
 import MyDailyReport from "../components/MyDailyReport";
 import { currentMonthKey, monthLabel, monthsForTasks, proofPeriod, taskMonthView } from "../utils/taskPeriods";
+import { groupDeliverableRows } from "../utils/mergeDeliverables";
 import { ProofButton, ProofDialog, proofsForTaskItem, useDeliverableProofs } from "../components/DeliverableProofs";
 import { ClientReportsDialog } from "../components/ClientMonthlyReports";
 
@@ -206,6 +207,62 @@ function DeliverableProgressRow({ row, isPast, busy, onUpdate, proofs = [], onOp
   );
 }
 
+// The same deliverable on several platforms (e.g. Shooted Reels ×4 on Facebook,
+// Instagram and LinkedIn) as ONE row: it's the same content on each, so one
+// −/+ counter updates every platform together; proofs stay per platform.
+function MergedProgressRow({ g, isPast, busy, onUpdate, proofsFor, onOpenProofs }) {
+  const first = g.rows[0].item;
+  const pct = g.target ? Math.min(100, Math.round((g.delivered / g.target) * 100)) : 0;
+  const stepBtn = (disabled) => ({
+    width: 26, height: 26, borderRadius: 7, border: `1.5px solid ${T.border}`, background: "#fff", color: T.textSecondary,
+    fontSize: 14, fontWeight: 700, display: "grid", placeItems: "center", cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.4 : 1, fontFamily: "inherit", padding: 0,
+  });
+  return (
+    <div style={{ padding: "10px 12px", background: T.inputBg, borderRadius: 9 }} data-merged-row={g.title}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <span style={{ display: "inline-flex", flexShrink: 0 }}>
+          {g.platforms.map((p, i) => (
+            <span key={p.id} title={p.label} style={{ width: 28, height: 28, borderRadius: "50%", background: p.bg, display: "grid", placeItems: "center", border: "2px solid #fff", marginLeft: i ? -8 : 0, position: "relative", zIndex: g.platforms.length - i }}>
+              <p.Icon size={13} color="#fff" />
+            </span>
+          ))}
+        </span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: T.textPrimary, lineHeight: 1.35, overflowWrap: "anywhere" }}>{g.title}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10.5, color: T.textMuted, marginTop: 2, flexWrap: "wrap" }}>
+            <span>{formatDeliverableAmount(first)} each{g.whole ? " · whole contract" : ""} · {g.platforms.map((p) => p.label).join(", ")}</span>
+            {g.pending > 0 && g.editable && <span style={{ fontWeight: 700, color: isPast && !g.whole ? T.red : "#c2410c" }}>{g.pending} {isPast && !g.whole ? "pending" : "left"}</span>}
+            {g.target > 0 && g.pending === 0 && g.editable && <span style={{ fontWeight: 700, color: T.green }}>Done</span>}
+          </div>
+          <div style={{ height: 5, background: "#e8eaf0", borderRadius: 99, marginTop: 6, overflow: "hidden" }}>
+            <div style={{ height: "100%", width: `${pct}%`, background: T.brand, borderRadius: 99, transition: "width .2s" }} />
+          </div>
+        </div>
+        {/* Same content on every platform: one counter updates them all. */}
+        <div style={{ display: "flex", alignItems: "center", gap: 7, flexShrink: 0 }}>
+          <button type="button" aria-label="One less" disabled={busy || !g.editable || g.delivered <= 0} onClick={() => onUpdate(Math.max(0, g.delivered - 1))} style={stepBtn(busy || !g.editable || g.delivered <= 0)} data-merged-minus>−</button>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: g.target && g.delivered >= g.target ? T.green : T.textPrimary, minWidth: 42, textAlign: "center" }}>{busy ? "…" : `${g.delivered}/${g.target}`}</span>
+          <button type="button" aria-label="One more" disabled={busy || !g.editable || g.delivered >= g.target} onClick={() => onUpdate(Math.min(g.target, g.delivered + 1))} style={stepBtn(busy || !g.editable || g.delivered >= g.target)} data-merged-plus>+</button>
+        </div>
+      </div>
+      {/* Proof per platform (each post has its own link / screenshot). */}
+      {onOpenProofs && (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 9 }}>
+          {g.rows.map((r, i) => {
+            const p = g.platforms[i];
+            return (
+              <span key={r.item._id} data-merged-platform={p.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 4px 3px 3px", background: "#fff", border: `1px solid ${T.border}`, borderRadius: 99 }}>
+                <span title={p.label} style={{ width: 22, height: 22, borderRadius: "50%", background: p.bg, display: "grid", placeItems: "center" }}><p.Icon size={11} color="#fff" /></span>
+                <ProofButton proofs={proofsFor(r)} canAdd={r.editable} onClick={() => onOpenProofs(r)} />
+              </span>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── StatusSelect ─────────────────────────────────────────────────────────────
 function StatusSelect({ value, onChange }) {
   const s = STATUS[value] || STATUS.pending;
@@ -356,6 +413,29 @@ await API.patch(
       showToast("Progress updated");
     } catch (err) {
       showToast(err.response?.data?.message || "Failed to update progress", false);
+    } finally {
+      setUpdatingDeliverable(null);
+    }
+  };
+
+  // A merged row (same content on several platforms): set every platform's item to `value`.
+  const handleGroupUpdate = async (taskId, group, value) => {
+    setUpdatingDeliverable(group.key);
+    try {
+      let latest = null;
+      const raising = value > group.delivered;
+      for (const row of group.rows) {
+        // + brings the platforms that are behind up to `value` (never lowers one that's ahead);
+        // − brings the ones above `value` down.
+        if (!row.editable || (raising ? row.delivered >= value : row.delivered <= value)) continue;
+        const { data } = await API.patch(`/tasks/${taskId}/deliverables/${row.item._id}`, { delivered: value, period: row.whole ? undefined : row.period });
+        latest = data.task.deliverables;
+      }
+      if (latest) setTasks(prev => prev.map(t => t._id === taskId ? { ...t, deliverables: latest } : t));
+      showToast(`Progress updated on ${group.platforms.map((p) => p.label).join(", ")}`);
+    } catch (err) {
+      showToast(err.response?.data?.message || "Failed to update progress", false);
+      fetchTasks();
     } finally {
       setUpdatingDeliverable(null);
     }
@@ -766,7 +846,17 @@ await API.patch(
                                     </div>
                                   )}
                                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                                    {view.items.filter((row) => view.inRange || row.whole).map((row) => (
+                                    {groupDeliverableRows(view.items.filter((row) => view.inRange || row.whole)).map((g) => g.merged ? (
+                                      <MergedProgressRow
+                                        key={g.key}
+                                        g={g}
+                                        isPast={monthIsPast}
+                                        busy={updatingDeliverable === g.key}
+                                        onUpdate={(value) => handleGroupUpdate(task._id, g, value)}
+                                        proofsFor={(row) => proofsForTaskItem(proofs, row.item._id).filter((pr) => proofPeriod(pr, row.item) === row.period)}
+                                        onOpenProofs={(row) => setProofTarget({ task, item: row.item, period: row.period, row })}
+                                      />
+                                    ) : ((row) => (
                                       <DeliverableProgressRow
                                         key={row.item._id}
                                         row={row}
@@ -776,7 +866,7 @@ await API.patch(
                                         proofs={proofsForTaskItem(proofs, row.item._id).filter((pr) => proofPeriod(pr, row.item) === row.period)}
                                         onOpenProofs={() => setProofTarget({ task, item: row.item, period: row.period, row })}
                                       />
-                                    ))}
+                                    ))(g.row))}
                                   </div>
                                   {view.backlogTotal > 0 && (
                                     <div data-backlog style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 8, fontSize: 11.5, color: T.red, fontWeight: 600 }}>

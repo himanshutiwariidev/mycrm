@@ -18,9 +18,9 @@ const { logActivity } = require("../utils/activityLogger");
 const { getOwnedClientIds, clientFilterFor, privateOwnerIds } = require("../middleware/clientOwnership");
 const { isKnownCategory } = require("./clientCategoryController");
 
-// A sales manager can't hand a client to a super admin (those clients are hidden from them).
+// A sales manager / branch manager can't hand a client to a super admin (those clients are hidden from them).
 async function salesPersonOffLimits(user, salesPersonId) {
-  if (user.role !== "salesmanager" || !salesPersonId) return false;
+  if (!["salesmanager", "manager"].includes(user.role) || !salesPersonId) return false;
   return (await privateOwnerIds()).some((id) => String(id) === String(salesPersonId));
 }
 const ActivityLog = require("../models/ActivityLog");
@@ -231,7 +231,7 @@ exports.assignUserToClient = async (req, res) => {
 };
 
 const canAccessClientRemarksOrProgress = (client, user) => {
-  if (user.role === "admin" || user.role === "salesmanager") return true;
+  if (["admin", "salesmanager", "manager"].includes(user.role)) return true; // (routes already hide the super admin's clients from managers)
   if (client.salesPerson && String(client.salesPerson._id || client.salesPerson) === user.id) return true;
   if (client.assignedUser && String(client.assignedUser._id || client.assignedUser) === user.id) return true;
   return false;
@@ -325,7 +325,7 @@ exports.addWorkProgress = async (req, res) => {
     }
 
     const isAssignedUser = client.assignedUser && String(client.assignedUser) === req.user.id;
-    if (req.user.role !== "admin" && !isAssignedUser) {
+    if (!["admin", "manager"].includes(req.user.role) && !isAssignedUser) {
       return res.status(403).json({ message: "Access denied" });
     }
 
@@ -365,7 +365,7 @@ exports.updateWorkProgress = async (req, res) => {
     }
 
     const isOwner = latestEntry.updatedBy && String(latestEntry.updatedBy) === req.user.id;
-    if (req.user.role !== "admin" && !isOwner) {
+    if (!["admin", "manager"].includes(req.user.role) && !isOwner) {
       return res.status(403).json({ message: "Access denied" });
     }
 
@@ -1153,7 +1153,7 @@ exports.sendContract = async (req, res) => {
       return res.status(404).json({ message: "Client not found" });
     }
 
-    const emailResult = await clientService.sendContractEmail({ client, contract });
+    const emailResult = await clientService.sendContractEmail({ client, contract, senderId: req.user?.id });
 
     contract.contractStatus = "sent";
     contract.sentAt = new Date();
@@ -1402,7 +1402,7 @@ exports.sendRenewalReminder = async (req, res) => {
       .map((cat) => SERVICE_CATEGORY_LABELS[cat.categoryId] || cat.categoryId)
       .join(", ");
 
-    await clientService.sendRenewalReminderEmail({ client, contract, renewalDate, amount, services, message });
+    await clientService.sendRenewalReminderEmail({ client, contract, renewalDate, amount, services, message, senderId: req.user?.id });
 
     const actor = await User.findById(req.user.id).select("name").lean();
     contract.renewalReminders.push({ sentTo: client.email, renewalDate, amount, byName: actor?.name });
@@ -2273,7 +2273,7 @@ exports.createPaymentReminder = async (req, res) => {
 
     // Automatically send the payment reminder email
     try {
-      const emailResult = await clientService.sendPaymentReminderEmail({ client, reminder, contract });
+      const emailResult = await clientService.sendPaymentReminderEmail({ client, reminder, contract, senderId: req.user?.id });
 
       reminder.reminderStatus = "sent";
       reminder.sentAt = new Date();
@@ -2336,7 +2336,7 @@ exports.sendPaymentReminder = async (req, res) => {
       return res.status(400).json({ message: "This client has no email address — add it with Edit client first" });
     }
     const contract = reminder.contractId ? await Contract.findById(reminder.contractId) : null;
-    const emailResult = await clientService.sendPaymentReminderEmail({ client, reminder, contract });
+    const emailResult = await clientService.sendPaymentReminderEmail({ client, reminder, contract, senderId: req.user?.id });
 
     // Count the sends: a reminder whose first email failed was never sent.
     reminder.reminderCount = reminder.sentAt ? (reminder.reminderCount || 1) + 1 : 1;

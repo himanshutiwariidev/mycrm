@@ -12,6 +12,7 @@ import CallHistorySection from "./telecaller/CallHistorySection";
 import BookedMeetingsSection from "./telecaller/BookedMeetingsSection";
 import LeadFormModal from "./telecaller/LeadFormModal";
 import LogCallModal from "./telecaller/LogCallModal";
+import FollowUpReminder from "./telecaller/FollowUpReminder";
 import "./SalesDashboard.css";
 
 const VIEWS = [
@@ -69,6 +70,8 @@ export default function TelecallerDashboard() {
         {view === "salary" && <MySalarySlips />}
       </main>
 
+      {/* Popup 5 min and 1 min before each scheduled follow-up call. */}
+      <FollowUpReminder refreshKey={refreshKey} onLogCall={setCallLead} />
       {callLead && <LogCallModal lead={callLead} onClose={() => setCallLead(null)} onLogged={() => { setCallLead(null); refresh(); }} />}
       {leadForm && (
         <LeadFormModal
