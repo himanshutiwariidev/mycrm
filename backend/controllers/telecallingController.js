@@ -62,6 +62,56 @@ const defined = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) =
 // Leads (telecaller's calling list)
 // ═══════════════════════════════════════════════════════════════════════════
 
+// ── Duplicate numbers ───────────────────────────────────────────────────────
+// "+91 98765-43210", "098765 43210" and "9876543210" are the same number:
+// compare the last 10 digits (or all of them, for shorter numbers).
+const phoneTail = (phone) => String(phone || "").replace(/\D/g, "").slice(-10);
+// Matches a stored number ending in those digits, whatever spaces / dashes it has.
+const phoneTailRegex = (tail) => new RegExp(`${tail.split("").join("\\D*")}\\D*$`);
+
+/**
+ * Is this number already in the CRM? A lead on anyone's calling list blocks a
+ * new lead ("mine" / "other"); an existing client is only a warning ("client").
+ */
+async function findPhoneDuplicate(phone, user, excludeLeadId) {
+  const tail = phoneTail(phone);
+  if (tail.length < 7) return null;
+  const rx = phoneTailRegex(tail);
+  const lead = await TeleLead.findOne({ phone: rx, ...(excludeLeadId ? { _id: { $ne: excludeLeadId } } : {}) })
+    .select("name company phone status telecaller").populate("telecaller", "name").lean();
+  if (lead) {
+    const mine = String(lead.telecaller?._id || lead.telecaller) === String(user.id);
+    const label = `"${lead.name}"${lead.company ? ` (${lead.company})` : ""}`;
+    return {
+      kind: mine ? "mine" : "other",
+      blocking: true,
+      name: lead.name, company: lead.company || "", phone: lead.phone, status: lead.status,
+      owner: mine ? "" : lead.telecaller?.name || "another telecaller",
+      leadId: mine ? lead._id : undefined,
+      message: mine
+        ? `Already existing lead — this number is already on your list as ${label}`
+        : `Already existing lead — this number was already added as ${label} by ${lead.telecaller?.name || "another telecaller"}`,
+    };
+  }
+  const client = await Client.findOne({ phone: rx }).select("clientName companyName").lean();
+  if (client) {
+    const label = client.companyName || client.clientName || "a client";
+    return { kind: "client", blocking: false, name: client.clientName || "", company: client.companyName || "", message: `This number already belongs to an existing client: ${label}` };
+  }
+  return null;
+}
+
+/** GET /api/telecalling/leads/check-phone?phone=&exclude= — live duplicate check for the lead form. */
+exports.checkLeadPhone = async (req, res) => {
+  try {
+    const exclude = isId(req.query.exclude) ? req.query.exclude : undefined;
+    return res.json({ duplicate: await findPhoneDuplicate(str(req.query.phone, 30), req.user, exclude) });
+  } catch (error) {
+    console.error("checkLeadPhone:", error);
+    return fail(res, 500, "Couldn't check the number");
+  }
+};
+
 /**
  * GET /api/telecalling/follow-ups/upcoming — the telecaller's open leads with a
  * follow-up call in the next 30 minutes (or that just became due), for the
@@ -128,13 +178,13 @@ exports.createLead = async (req, res) => {
     if (!data.name) return fail(res, 400, "Lead name is required");
     if (!data.phone || data.phone.replace(/\D/g, "").length < 7) return fail(res, 400, "Enter a valid phone number");
 
-    const existing = await TeleLead.findOne({ telecaller: req.user.id, phone: data.phone }).lean();
-    if (existing) return fail(res, 409, `This number is already on your list as "${existing.name}"`, { lead: existing });
+    const duplicate = await findPhoneDuplicate(data.phone, req.user);
+    if (duplicate?.blocking) return fail(res, 409, duplicate.message, { duplicate });
 
     const lead = await TeleLead.create({ ...data, telecaller: req.user.id });
     return res.status(201).json({ message: "Lead added", lead });
   } catch (error) {
-    if (error?.code === 11000) return fail(res, 409, "This number is already on your list");
+    if (error?.code === 11000) return fail(res, 409, "Already existing lead — this number is already on your list");
     console.error("createLead:", error);
     return fail(res, 500, "Failed to add lead");
   }
@@ -213,8 +263,9 @@ exports.importLeads = async (req, res) => {
 
     if (!rows.length) return fail(res, 400, "Import file has no data rows");
 
-    const existingLeads = await TeleLead.find({ telecaller: req.user.id }).select("phone").lean();
-    const seenPhones = new Set(existingLeads.map((l) => l.phone));
+    // Skip numbers already on anyone's calling list (compared on the last 10 digits).
+    const existingLeads = await TeleLead.find({}).select("phone").lean();
+    const seenPhones = new Set(existingLeads.map((l) => phoneTail(l.phone)));
 
     const summary = {
       totalRows: rows.length,
@@ -241,13 +292,13 @@ exports.importLeads = async (req, res) => {
         summary.errors.push({ row: rowNumber, message: "Valid phone number is required" });
         continue;
       }
-      if (seenPhones.has(phone)) {
+      if (seenPhones.has(phoneTail(phone))) {
         summary.duplicatesSkipped += 1;
         summary.skippedRows += 1;
         continue;
       }
 
-      seenPhones.add(phone);
+      seenPhones.add(phoneTail(phone));
       toInsert.push({
         telecaller: req.user.id,
         name,
@@ -280,6 +331,10 @@ exports.updateLead = async (req, res) => {
     const data = defined(LEAD_FIELDS(req.body));
     if (data.name === "") return fail(res, 400, "Lead name is required");
     if (req.body.nextFollowUpAt !== undefined) data.nextFollowUpAt = parseDate(req.body.nextFollowUpAt);
+    if (data.phone) {
+      const duplicate = await findPhoneDuplicate(data.phone, req.user, req.params.id);
+      if (duplicate?.blocking) return fail(res, 409, duplicate.message, { duplicate });
+    }
 
     const lead = await TeleLead.findOneAndUpdate({ _id: req.params.id, ...scope }, { $set: data }, { returnDocument: "after", runValidators: true });
     if (!lead) return fail(res, 404, "Lead not found");

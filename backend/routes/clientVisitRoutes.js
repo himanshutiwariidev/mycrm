@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 
-const { checkIn, checkOut, getMyVisits, getAllVisits, addPhotos, deletePhoto } = require("../controllers/clientVisitController");
+const { checkIn, checkOut, getMyVisits, getAllVisits, addPhotos, deletePhoto, deleteVisit } = require("../controllers/clientVisitController");
 const { receivePhotos } = require("../utils/visitPhotos");
 const authMiddleware = require("../middleware/authMiddleware");
 const { requireRole } = require("../middleware/roleAccess");
@@ -20,5 +20,8 @@ router.delete("/:id/photos/:photoId", authMiddleware, requireRole("sales", "sale
 
 // 🔐 Super admin / sales manager — every sales person's visit records
 router.get("/", authMiddleware, requireRole("admin", "salesmanager"), getAllVisits);
+// …and can delete a visit record (with its photos). requireRole adds the branch manager.
+router.delete("/:id", authMiddleware, requireRole("admin"), deleteVisit);
+
 
 module.exports = router;

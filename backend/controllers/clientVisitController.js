@@ -265,6 +265,38 @@ exports.deletePhoto = async (req, res) => {
 };
 
 /**
+ * DELETE /api/client-visits/:id (super admin, branch manager) — remove a visit
+ * record and its photos. The branch manager can't touch visits on the super
+ * admin's own clients (they can't see those).
+ */
+exports.deleteVisit = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ message: "Visit not found" });
+    const hidden = await hiddenClientIds(req.user);
+    const visit = await ClientVisit.findOne({ _id: id, ...(hidden.length ? { clientId: { $nin: hidden } } : {}) })
+      .populate([POPULATE_CLIENT, POPULATE_SALES]);
+    if (!visit) return res.status(404).json({ message: "Visit not found" });
+
+    await ClientVisit.deleteOne({ _id: visit._id });
+    (visit.photos || []).forEach((p) => { try { removePhotoFile(p.filename); } catch { /* file already gone */ } });
+
+    const who = (await User.findById(req.user.id).select("name").lean())?.name || "Admin";
+    const when = visit.checkIn?.at ? new Date(visit.checkIn.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+    await logActivity(
+      visit.clientId?._id || visit.clientId,
+      "visit_deleted",
+      `${who} deleted ${visit.salesPerson?.name || "a sales person"}'s client visit${when ? ` of ${when}` : ""}`,
+      { visitId: visit._id, deletedBy: req.user.id }
+    );
+    return res.json({ message: "Visit record deleted" });
+  } catch (error) {
+    console.error("Error deleting client visit:", error);
+    return res.status(500).json({ message: "Failed to delete the visit" });
+  }
+};
+
+/**
  * GET /api/client-visits (admin) — every sales person's visits.
  * Filters: salesPerson, clientId, status, from, to (check-in date, inclusive
  * whole days); paginated with page/limit.

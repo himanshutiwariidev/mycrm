@@ -16,6 +16,9 @@ export const getMyClientVisits = (limit = 50) => API.get("/client-visits/mine", 
 
 export const getAllClientVisits = (params) => API.get("/client-visits", { params });
 
+// Super admin / branch manager: delete a visit record (and its photos).
+export const deleteClientVisit = (visitId) => API.delete(`/client-visits/${visitId}`);
+
 // ── Meeting photos (with the client, visiting card, office / factory …) ──────
 // Limits mirror backend/utils/visitPhotos.js.
 export const PHOTO_CATEGORIES = [

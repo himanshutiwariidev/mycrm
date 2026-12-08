@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  MapPin, Users, Building2, Timer, Radio, Download, RefreshCw, ChevronLeft, ChevronRight, AlertTriangle, Images,
+  MapPin, Users, Building2, Timer, Radio, Download, RefreshCw, ChevronLeft, ChevronRight, AlertTriangle, Images, Trash2,
 } from "lucide-react";
 import { getUsersByRole } from "../../services/clientApi";
-import { getAllClientVisits, mapUrl, visitPhotoUrl, photoCategoryLabel } from "../../services/clientVisitApi";
+import { toast } from "sonner";
+import { getAllClientVisits, deleteClientVisit, mapUrl, visitPhotoUrl, photoCategoryLabel } from "../../services/clientVisitApi";
 import { PhotoStrip, PhotoLightbox } from "./VisitPhotos";
-import { T, KpiCard, kpiGridStyle, escapeCsvValue } from "./shared";
+import { T, KpiCard, kpiGridStyle, escapeCsvValue, ConfirmModal } from "./shared";
 import { Card, Chip, Empty, th, td, linkBtn } from "./salesUi";
 import {
   fmtDateTime, fmtTime, fmtDuration, visitMinutes, hasFix, clientLabel, LOW_ACCURACY_METRES,
@@ -89,6 +90,9 @@ export default function ClientVisitsSection() {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const [viewer, setViewer] = useState(null); // { visit, index }
+  const [deleting, setDeleting] = useState(null); // visit waiting for confirmation
+  // Super admin and branch manager can delete visit records.
+  const canDelete = ["admin", "manager"].includes(localStorage.getItem("role"));
 
   useEffect(() => {
     getUsersByRole("sales")
@@ -120,6 +124,21 @@ export default function ClientVisitsSection() {
   }, [queryParams, page]);
 
   useEffect(() => { load(); }, [load]);
+
+  const removeVisit = async () => {
+    const v = deleting;
+    if (!v) return;
+    setDeleting(null);
+    try {
+      await deleteClientVisit(v._id);
+      toast.success("Visit record deleted");
+      // Step back a page if this was the last record on it.
+      if (data?.visits?.length === 1 && page > 1) setPage((p) => p - 1);
+      else load();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Couldn't delete the visit");
+    }
+  };
 
   const setFilter = (key, value) => {
     setFilters((f) => ({ ...f, [key]: value }));
@@ -226,6 +245,7 @@ export default function ClientVisitsSection() {
                     <th style={th()}>Photos</th>
                     <th style={th()}>Purpose / Outcome</th>
                     <th style={th()}>Status</th>
+                    {canDelete && <th style={th()} aria-label="Actions" />}
                   </tr>
                 </thead>
                 <tbody>
@@ -266,6 +286,15 @@ export default function ClientVisitsSection() {
                           {!v.purpose && !v.outcome && <span style={{ color: T.textMuted }}>—</span>}
                         </td>
                         <td style={td()}><Chip label={done ? "Completed" : "In Meeting"} /></td>
+                        {canDelete && (
+                          <td style={td({ textAlign: "right" })}>
+                            <button type="button" onClick={() => setDeleting(v)} title="Delete this visit record" aria-label="Delete visit record" data-delete-visit
+                              className="cv-del-btn"
+                              style={{ display: "inline-grid", placeItems: "center", width: 32, height: 32, borderRadius: 9, border: `1px solid ${T.redBorder}`, background: "#fff", color: T.red, cursor: "pointer" }}>
+                              <Trash2 size={14} strokeWidth={2} />
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
@@ -292,6 +321,15 @@ export default function ClientVisitsSection() {
         )}
       </Card>
 
+      {deleting && (
+        <ConfirmModal
+          title="Delete visit record"
+          message={`Delete ${deleting.salesPerson?.name || "this sales person"}'s visit to ${clientLabel(deleting.clientId)} on ${fmtDateTime(deleting.checkIn?.at)}${deleting.photos?.length ? ` and its ${deleting.photos.length} photo${deleting.photos.length === 1 ? "" : "s"}` : ""}? This can't be undone.`}
+          onConfirm={removeVisit}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+      <style>{`.cv-del-btn:hover { background: ${T.redBg} !important; }`}</style>
       {viewer && (
         <PhotoLightbox
           visit={viewer.visit}

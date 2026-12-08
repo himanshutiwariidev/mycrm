@@ -3,6 +3,8 @@ import API from "./api";
 // Telecaller
 export const getLeads = (params) => API.get("/telecalling/leads", { params });
 export const createLead = (payload) => API.post("/telecalling/leads", payload);
+// Is this number already a lead (anyone's) or a client? → { duplicate: null | { kind, blocking, message, … } }
+export const checkLeadPhone = (phone, exclude) => API.get("/telecalling/leads/check-phone", { params: { phone, exclude } });
 export const importLeads = (file) => {
   const formData = new FormData();
   formData.append("file", file);
