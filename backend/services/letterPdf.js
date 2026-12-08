@@ -127,13 +127,30 @@ function terms(doc, rows) {
   doc.moveDown(0.5);
 }
 
-function signature(doc, { acceptance = false, name } = {}) {
+// The authorised signature, turned a little clockwise (its right end lowered)
+// so it sits flatter on the line. (x, y, w, h) is the box it fits into.
+const SIGNATURE_TILT_DEG = 14;
+function drawSignature(doc, x, y, w, h) {
+  const file = LOGOS.signature();
+  if (!file) return;
+  try {
+    doc.save();
+    doc.rotate(SIGNATURE_TILT_DEG, { origin: [x + w / 2, y + h / 2] });
+    doc.image(file, x, y, { fit: [w, h], align: "center", valign: "center" });
+    doc.restore();
+  } catch {
+    doc.restore(); // unreadable image — leave the space for a wet signature
+  }
+}
+
+function signature(doc, { acceptance = false, name, signed = false } = {}) {
   if (doc.y > PAGE.h - BOTTOM - (acceptance ? 190 : 110)) doc.addPage();
   doc.moveDown(0.6);
   doc.font("Times-Roman").fontSize(11.5).fillColor(INK).text("Sincerely,", X);
   doc.text(`For ${COMPANY.name}`, X);
-  doc.moveDown(2.6);
+  doc.moveDown(signed ? 3.1 : 2.6);
   const y = doc.y;
+  if (signed) drawSignature(doc, X + 6, y - 42, 120, 56);
   doc.moveTo(X, y).lineTo(X + 170, y).lineWidth(0.6).strokeColor("#999999").stroke();
   doc.font("Times-Bold").fontSize(11).text("Authorised Signatory", X, y + 5);
   doc.font("Times-Roman").fontSize(10).fillColor(MUTED).text(`${COMPANY.name} ${COMPANY.unit}`, X);
@@ -280,18 +297,21 @@ function offerLetter(doc, d) {
     { gap: 10 }
   );
 
-  // Signatory + Acceptance Box
-  if (doc.y > PAGE.h - BOTTOM - 185) doc.addPage();
+  // Signatory (with the authorised signature) + Acceptance Box
+  if (doc.y > PAGE.h - BOTTOM - 205) doc.addPage();
   doc.moveDown(0.4);
 
   const sigY = doc.y;
   doc.font("Helvetica").fontSize(10).fillColor(SLATE).text("Yours sincerely,", X, sigY);
   doc.font("Helvetica-Bold").fontSize(10.5).fillColor(NAVY).text(`For ${COMPANY.name}`, X, sigY + 14);
-  doc.moveTo(X, sigY + 54).lineTo(X + 180, sigY + 54).lineWidth(0.7).strokeColor("#94a3b8").stroke();
-  doc.font("Helvetica-Bold").fontSize(10).fillColor(SLATE).text("Authorised Signatory", X, sigY + 59);
-  doc.font("Helvetica").fontSize(9).fillColor(SLATE_MUTED).text(`${COMPANY.legalName}`, X, sigY + 72);
+  const lineY = sigY + 74;
+  // Sits just above the line, its tail crossing it slightly — like a real signature.
+  drawSignature(doc, X + 6, sigY + 34, 120, 54);
+  doc.moveTo(X, lineY).lineTo(X + 180, lineY).lineWidth(0.7).strokeColor("#94a3b8").stroke();
+  doc.font("Helvetica-Bold").fontSize(10).fillColor(SLATE).text("Authorised Signatory", X, lineY + 5);
+  doc.font("Helvetica").fontSize(9).fillColor(SLATE_MUTED).text(`${COMPANY.legalName}`, X, lineY + 18);
 
-  doc.y = sigY + 94;
+  doc.y = lineY + 40;
   const ay = doc.y;
   doc.rect(X, ay, W, 76).fill(SURFACE);
   doc.rect(X, ay, W, 76).lineWidth(0.6).strokeColor("#cbd5e1").stroke();
@@ -317,7 +337,7 @@ function relievingLetter(doc, d, p) {
   para(doc, `We also confirm that ${who} has been relieved of ${p.his} duties with effect from **${longDate(d.relievingDate)}**.${d.duesCleared !== false ? ` ${p.He} has returned all company property and cleared all dues as per the company's policies.` : ""}`);
   if (d.notes) para(doc, d.notes);
   para(doc, `We acknowledge and appreciate ${p.his} contributions to the organisation and wish ${p.him} success in all future endeavours.`);
-  signature(doc);
+  signature(doc, { signed: true });
 }
 
 function internshipOffer(doc, d) {
@@ -377,15 +397,18 @@ function generateLetterPdf(letter) {
         size: "A4",
         margins: { top: TOP, bottom: BOTTOM, left: X, right: X },
         info: { Title: `${meta.title} - ${d.name || ""}`, Author: COMPANY.name },
+        // Header/footer go on every page at the end: drawing them from a
+        // "pageAdded" handler while a paragraph is mid-flow mixed the footer
+        // into that paragraph and spilled out blank pages.
+        bufferPages: true,
       });
       const buffers = [];
       doc.on("data", (c) => buffers.push(c));
       doc.on("end", () => resolve(Buffer.concat(buffers)));
       doc.on("error", reject);
 
-      const decorate = () => { drawHeader(doc); drawFooter(doc); doc.x = X; doc.y = TOP; };
-      doc.on("pageAdded", decorate);
-      decorate();
+      doc.on("pageAdded", () => { doc.x = X; doc.y = TOP; });
+      doc.x = X; doc.y = TOP;
 
       // Ref no. and date
       doc.font("Helvetica").fontSize(9.5).fillColor(MUTED);
@@ -421,6 +444,13 @@ function generateLetterPdf(letter) {
       }
 
       BODIES[letter.type](doc, d, pronouns(d.salutation));
+
+      const { start, count } = doc.bufferedPageRange();
+      for (let i = start; i < start + count; i++) {
+        doc.switchToPage(i);
+        drawHeader(doc);
+        drawFooter(doc);
+      }
       doc.end();
     } catch (error) {
       reject(error);

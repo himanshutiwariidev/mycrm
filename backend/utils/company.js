@@ -28,6 +28,8 @@ function companyAsset(name, frontendName = name) {
 const LOGOS = {
   bharatBizmart: () => companyAsset("bharatbizmart-logo.png", "logo.png"),
   cybertricks: () => companyAsset("cybertricks-logo.png", "cybertrick.png"),
+  // Authorised signatory's signature (transparent PNG) for HR letters.
+  signature: () => companyAsset("authorised-signature.png"),
   brands: () => ["the-times-of-msme", "the-k12-times", "gen-next-films", "my-filmy-story"]
     .map((n) => companyAsset(`brands/${n}.png`))
     .filter(Boolean),
