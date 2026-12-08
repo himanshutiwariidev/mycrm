@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X, Inbox } from "lucide-react";
 import { T } from "../sections/shared";
 import "./telecaller.css";
@@ -183,7 +184,9 @@ export function Modal({ title, subtitle, Icon, tone = "#2563eb", onClose, footer
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
   }, [onClose]);
 
-  return (
+  // Rendered on <body>: a parent with a transform (e.g. the .fade-up page
+  // animation) would otherwise pin the "fixed" popup to itself, far down the page.
+  return createPortal(
     <div className="tc-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className="tc-modal" role="dialog" aria-modal="true" aria-label={title} style={{ width: `min(${width}px, 100%)` }}>
         <header className="tc-modal-head">
@@ -197,6 +200,7 @@ export function Modal({ title, subtitle, Icon, tone = "#2563eb", onClose, footer
         <div className="tc-modal-body">{children}</div>
         {footer && <footer className="tc-modal-foot">{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

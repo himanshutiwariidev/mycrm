@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { BellRing, Building2, Clock, Phone, PhoneCall, X } from "lucide-react";
 import API from "../../services/api";
 import { fmtTime } from "./teleUi";
@@ -149,7 +150,7 @@ export default function FollowUpReminder({ refreshKey, onLogCall }) {
   const accent = urgent ? "#dc2626" : "#f7931e";
   const accentSoft = urgent ? "#fef2f2" : "#fff7ed";
 
-  return (
+  return createPortal(
     <div role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) dismiss(); }} data-followup-overlay
       style={{ position: "fixed", inset: 0, zIndex: 1200, background: "rgba(15,23,42,.45)", backdropFilter: "blur(2px)", display: "grid", placeItems: "center", padding: 16, animation: "fuFade .15s ease-out" }}>
       <style>{`
@@ -211,6 +212,7 @@ export default function FollowUpReminder({ refreshKey, onLogCall }) {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
