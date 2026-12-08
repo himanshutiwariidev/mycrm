@@ -9,6 +9,11 @@ const FONT = "Montserrat, Poppins, 'Segoe UI', Arial, sans-serif";
 
 import { INDIA_PATH, MAP_DOTS_PATH, MAP_PINS, NAVY_EDGE, BAND_EDGE } from "./idCardBackShapes.js";
 import { BRAND_LOGOS } from "./idCardBrandLogos.js";
+import { BHARAT_LOGO } from "./idCardBharatLogo.js";
+
+// Same width the drawn logo used; height from the artwork's own proportions.
+const LOGO_W = 166;
+const LOGO_H = (LOGO_W * BHARAT_LOGO.h) / BHARAT_LOGO.w;
 
 // LinkedIn profile on the card: https://www.linkedin.com/in/sunny-rathor/
 const QR_ROWS = [
@@ -44,15 +49,6 @@ const r1 = (n) => Math.round(n * 10) / 10;
 // A map pin about the size of the ones on the card (~5 × 7).
 function pin(x, y) {
   return `<g transform="translate(${x},${y}) scale(0.62)"><path d="M0,-6.5c-2.4,0-4.2,1.8-4.2,4.1c0,3,4.2,7.4,4.2,7.4s4.2-4.4,4.2-7.4c0-2.3-1.8-4.1-4.2-4.1z" fill="${ORANGE}"/><circle cx="0" cy="-2.4" r="1.5" fill="${NAVY}"/></g>`;
-}
-
-// Logo "B": orange letter with two green squares for its counters.
-function logoB(x, y, s) {
-  return `<g transform="translate(${x},${y}) scale(${s})">
-    <path d="M0,0H12.5C17.6,0,20,2.8,20,6.6C20,9.2,18.8,11.1,16.8,12.1C19.6,13,21,15.4,21,18.8C21,23.4,18,26,12.8,26H0Z" fill="${ORANGE}"/>
-    <rect x="5" y="4.3" width="7.6" height="6.2" rx="1.2" fill="#0a8f3c"/>
-    <rect x="5" y="14.8" width="8.6" height="6.8" rx="1.2" fill="#0a8f3c"/>
-  </g>`;
 }
 
 // Small white icons inside the orange squares.
@@ -138,13 +134,8 @@ export function idCardBackSvg(user = {}) {
     <!-- Lanyard slot (matches front side) -->
     <rect x="${W / 2 - 24}" y="12" width="48" height="9" rx="4.5" fill="#ffffff"/>
 
-    <!-- Logo -->
-    ${logoB(57, 23, 0.7)}
-    <text x="72" y="41" font-size="21.5" font-weight="700" fill="${ORANGE}" textLength="55" lengthAdjust="spacingAndGlyphs">harat</text>
-    ${logoB(132, 23, 0.7)}
-    <text x="147" y="41" font-size="21.5" font-weight="700" fill="${ORANGE}" textLength="72" lengthAdjust="spacingAndGlyphs">izMart</text>
-    <path d="M57,50H86M190,50H219" stroke="#f3b26b" stroke-width="0.5"/>
-    <text x="137" y="52" text-anchor="middle" font-size="6.6" font-weight="500" fill="#f3b26b" textLength="98" lengthAdjust="spacingAndGlyphs">EMPOWERING BUSINESSES</text>
+    <!-- Logo: the supplied Bharat BizMart artwork, unchanged (idCardBharatLogo.js) -->
+    <image x="${r1(W / 2 - LOGO_W / 2)}" y="24" width="${LOGO_W}" height="${r1(LOGO_H)}" preserveAspectRatio="xMidYMid meet" href="${BHARAT_LOGO.href}"/>
 
     <!-- Contact -->
     <!-- 1. The employee: own number and emergency number, side by side -->
