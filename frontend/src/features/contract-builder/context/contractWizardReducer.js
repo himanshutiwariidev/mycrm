@@ -51,6 +51,7 @@ export function createInitialState({ clientId }) {
       timeline: "",
       contractStartDate: "",
       validUntil: "",
+      isOneTime: false,
       paymentTerms: "",
       notes: "",
       currency: "INR",

@@ -110,6 +110,7 @@ function ContractOverview({ contract }) {
               <div className="civ-item-title">
                 {contract.projectName}
                 {contract.packageType && <span className="civ-item-tag">{packageTypeLabel(contract.packageType)} package{contract.renewedFromContractId ? " · Renewal" : ""}</span>}
+                {contract.isOneTime && <span className="civ-item-tag">One-Time</span>}
               </div>
               {/* The scope already names each service; the service list is only the fallback. */}
               {contract.projectScope

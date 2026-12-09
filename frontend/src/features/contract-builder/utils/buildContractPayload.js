@@ -54,6 +54,7 @@ export function buildContractPayload(state) {
     paymentMethod: state.meta.paymentMethod || "Cash",
     paymentTerms: state.meta.paymentTerms,
     validUntil: state.meta.validUntil || undefined,
+    isOneTime: Boolean(state.meta.isOneTime),
     nextDueDate: state.meta.dueDate || undefined,
     notes: state.meta.notes,
     selectedServices: enabledCategories,

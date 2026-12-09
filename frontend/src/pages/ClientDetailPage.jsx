@@ -570,6 +570,11 @@ export default function ClientDetailPage() {
                           <td className="cdx-strong">
                             {contract.projectName}
                             <PackageStars packageType={contract.packageType} style={{ marginLeft: 7 }} />
+                            {contract.isOneTime && (
+                              <span style={{ marginLeft: 7, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: "#f1f5f9", color: "#475569", verticalAlign: "middle" }}>
+                                One-Time
+                              </span>
+                            )}
                           </td>
                           <td className="cdx-nowrap">{fmtDate(contract.contractStartDate)} → {fmtDate(contract.validUntil)}</td>
                           <td className="cdx-nowrap">{fmtINR(contract.projectAmount)}</td>
@@ -922,7 +927,7 @@ export default function ClientDetailPage() {
                     <div style={{ fontWeight: 600, fontSize: 13.5, color: "#0f172a" }}>{contract.projectName}</div>
                     <div style={{ fontSize: 11.5, color: "#94a3b8", marginTop: 2 }}>
                       {contract.contractNumber} · Ends {fmtDate(contract.validUntil)}
-                      {contract.renewalStatus === "Completed" && " · Already renewed"}
+                      {contract.isOneTime ? " · One-time" : contract.renewalStatus === "Completed" ? " · Already renewed" : ""}
                     </div>
                   </div>
                   <button

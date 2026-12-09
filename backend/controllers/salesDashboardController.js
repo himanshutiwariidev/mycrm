@@ -87,7 +87,7 @@ exports.getSalesDashboard = async (req, res) => {
 
     // ── Renewals ──────────────────────────────────────────────────────────
     const renewals = liveContracts
-      .filter((c) => c.validUntil && c.renewalStatus !== "Completed")
+      .filter((c) => !c.isOneTime && c.validUntil && c.renewalStatus !== "Completed")
       .map((c) => {
         const renewalDay = startOfDay(new Date(c.validUntil));
         const daysLeft = Math.round((renewalDay - today) / ONE_DAY_MS);

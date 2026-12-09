@@ -618,7 +618,7 @@ async function createTasksFromDeliverables(contract, client, createdByUserId) {
 
 exports.createContract = async (req, res) => {
   try {
-    const { clientId, projectName, packageType, projectDescription, projectScope, timeline, contractStartDate, projectAmount, preTaxAmount, gstEnabled, gstPercent, gstAmount, tdsEnabled, tdsPercent, tdsAmount, currency, paymentMethod, paymentTerms, validUntil, notes, deliverables, nextDueDate, selectedServices, pricingSummary, payments, renewedFromContractId } = req.body;
+    const { clientId, projectName, packageType, projectDescription, projectScope, timeline, contractStartDate, projectAmount, preTaxAmount, gstEnabled, gstPercent, gstAmount, tdsEnabled, tdsPercent, tdsAmount, currency, paymentMethod, paymentTerms, validUntil, isOneTime, notes, deliverables, nextDueDate, selectedServices, pricingSummary, payments, renewedFromContractId } = req.body;
 
     if (!clientId || !projectName || !projectDescription || !projectAmount) {
       return res.status(400).json({ message: "Missing required fields: clientId, projectName, projectDescription, projectAmount" });
@@ -659,6 +659,7 @@ exports.createContract = async (req, res) => {
       paymentMethod: paymentMethod || "Cash",
       paymentTerms,
       validUntil,
+      isOneTime: Boolean(isOneTime),
       notes,
       deliverables: deliverables || [],
       nextDueDate,
@@ -1885,7 +1886,7 @@ exports.getDashboardStats = async (req, res) => {
 
     
     const renewalCases = allContracts
-      .filter((contract) => contract.validUntil && contract.renewalStatus !== "Completed")
+      .filter((contract) => !contract.isOneTime && contract.validUntil && contract.renewalStatus !== "Completed")
       .filter((contract) => {
         const validUntil = new Date(contract.validUntil);
         const dueInSelectedPeriod = validUntil >= periodStart && validUntil <= periodEnd;

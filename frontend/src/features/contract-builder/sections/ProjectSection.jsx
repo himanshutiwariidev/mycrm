@@ -83,6 +83,34 @@ export default function ProjectSection({ errors = {}, done }) {
             <QuickChips items={DURATIONS.map((d) => ({ label: d.label, active: m.timeline === d.label, onClick: () => setDuration(d) }))} />
           </div>
         </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 xl:col-span-4 border-t border-border/60 pt-3">
+          <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Contract renewal type">
+            <span className="text-[13px] font-medium">Contract Type</span>
+            {[
+              { value: false, label: "Recurring (Renewable)" },
+              { value: true, label: "One-Time Only" },
+            ].map((opt) => {
+              const active = Boolean(m.isOneTime) === opt.value;
+              return (
+                <button
+                  key={String(opt.value)}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setField("isOneTime", opt.value)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background text-muted-foreground hover:border-primary hover:text-primary"}`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          {m.isOneTime && (
+            <span className="text-xs text-muted-foreground">
+              One-time contract — will not appear in Renewal Due after the end date.
+            </span>
+          )}
+        </div>
       </div>
     </SectionCard>
   );

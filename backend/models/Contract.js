@@ -101,6 +101,12 @@ const ContractSchema = new mongoose.Schema(
     validUntil: {
       type: Date,
     },
+    // One-time contracts (e.g. a single project/setup) never surface in
+    // renewal-due dashboards once validUntil passes.
+    isOneTime: {
+      type: Boolean,
+      default: false,
+    },
     contractStatus: {
       type: String,
       enum: ["draft", "sent", "accepted", "rejected", "expired"],
