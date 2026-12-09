@@ -68,9 +68,15 @@ const ClientSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    // The brand the client trades under (can differ from the registered company name).
+    brandName: {
+      type: String,
+      trim: true,
+      maxlength: 160,
+    },
     clientType: {
       type: String,
-      enum: ["pvt ltd", "ltd", "llp", "huf", "proprietor", "other"],
+      enum: ["pvt ltd", "ltd", "llp", "partnership", "huf", "proprietor", "other"],
     },
     // The client's industry ("Category" in the client form). Optional. One of
     // the ClientCategory values (added from the form's "+"), checked in clientController.

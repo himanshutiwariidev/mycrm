@@ -1,6 +1,7 @@
 import React from "react";
 import { Activity, Briefcase, Calendar, KeyRound, Plus, Save, Trash2 } from "lucide-react";
 import { FieldIcon, FormField, PROJECT_TAB_FIELDS, PROJECT_TABS, T, baseInp } from "./shared";
+import DateInput from "../../components/DateInput";
 
 export default function CreateProjectSection({
   projectForm,
@@ -101,6 +102,14 @@ export default function CreateProjectSection({
                         <option key={option} value={option}>{option}</option>
                       ))}
                     </select>
+                  ) : field.type === "date" ? (
+                    <DateInput
+                      className="inp"
+                      style={baseInp}
+                      value={projectForm[field.key]}
+                      onChange={e => setProjectForm({ ...projectForm, [field.key]: e.target.value })}
+                      required={field.required}
+                    />
                   ) : (
                     <input
                       className="inp"

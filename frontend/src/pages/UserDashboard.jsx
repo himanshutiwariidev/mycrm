@@ -27,6 +27,7 @@ import { currentMonthKey, monthLabel, monthsForTasks, proofPeriod, taskMonthView
 import { groupDeliverableRows } from "../utils/mergeDeliverables";
 import { ProofButton, ProofDialog, proofsForTaskItem, useDeliverableProofs } from "../components/DeliverableProofs";
 import { ClientReportsDialog } from "../components/ClientMonthlyReports";
+import DateInput from "../components/DateInput";
 
 // ─── shared theme (identical to AdminDashboard) ───────────────────────────────
 const T = {
@@ -1008,11 +1009,11 @@ await API.patch(
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
                     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                       <label style={{ fontSize: 11.5, fontWeight: 600, color: T.textSecondary, letterSpacing: ".06em", textTransform: "uppercase" }}>From Date</label>
-                      <input type="date" required value={leaveForm.fromDate} onChange={e => setLeaveForm(p => ({ ...p, fromDate: e.target.value }))} style={{ width: "100%", boxSizing: "border-box", background: T.inputBg, border: `1.5px solid ${T.inputBorder}`, borderRadius: 10, padding: "10px 14px", color: T.textPrimary, fontSize: 13.5, outline: "none", fontFamily: "inherit" }} />
+                      <DateInput required value={leaveForm.fromDate} onChange={e => setLeaveForm(p => ({ ...p, fromDate: e.target.value }))} style={{ width: "100%", boxSizing: "border-box", background: T.inputBg, border: `1.5px solid ${T.inputBorder}`, borderRadius: 10, padding: "10px 14px", color: T.textPrimary, fontSize: 13.5, outline: "none", fontFamily: "inherit" }} />
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                       <label style={{ fontSize: 11.5, fontWeight: 600, color: T.textSecondary, letterSpacing: ".06em", textTransform: "uppercase" }}>To Date</label>
-                      <input type="date" required value={leaveForm.toDate} onChange={e => setLeaveForm(p => ({ ...p, toDate: e.target.value }))} style={{ width: "100%", boxSizing: "border-box", background: T.inputBg, border: `1.5px solid ${T.inputBorder}`, borderRadius: 10, padding: "10px 14px", color: T.textPrimary, fontSize: 13.5, outline: "none", fontFamily: "inherit" }} />
+                      <DateInput required value={leaveForm.toDate} onChange={e => setLeaveForm(p => ({ ...p, toDate: e.target.value }))} style={{ width: "100%", boxSizing: "border-box", background: T.inputBg, border: `1.5px solid ${T.inputBorder}`, borderRadius: 10, padding: "10px 14px", color: T.textPrimary, fontSize: 13.5, outline: "none", fontFamily: "inherit" }} />
                     </div>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 18 }}>

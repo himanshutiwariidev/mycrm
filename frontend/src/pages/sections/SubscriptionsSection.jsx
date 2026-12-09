@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import API from "../../services/api";
 import { ConfirmModal, FormField, IconBtn, Modal, T, baseInpNoIcon, fmtCurrency, fmtShortDate } from "./shared";
+import DateInput from "../../components/DateInput";
 
 // HR & Super Admin tracker for active tool subscriptions, server renewals,
 // AI tools, domains, and SaaS licenses with renewal dates and costs.
@@ -246,12 +247,11 @@ function SubscriptionModal({ initial, isRenew, users, onClose, onSaved }) {
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
           <FormField label="Start / Last Paid Date" required>
-            <input className="inp" type="date" style={baseInpNoIcon} value={form.startDate} onChange={(e) => onCycleOrStartChange("startDate", e.target.value)} required />
+            <DateInput className="inp" style={baseInpNoIcon} value={form.startDate} onChange={(e) => onCycleOrStartChange("startDate", e.target.value)} required />
           </FormField>
           <FormField label="Next Renewal Date" required>
-            <input
+            <DateInput
               className="inp"
-              type="date"
               style={baseInpNoIcon}
               value={form.renewalDate}
               onChange={(e) => { setRenewalTouched(true); set("renewalDate")(e); }}

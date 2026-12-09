@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { FieldIcon, FormField, T, baseInp, baseInpNoIcon } from "./shared";
 import { uploadedFileUrl } from "../../utils/uploads";
+import DateInput from "../../components/DateInput";
 
 export default function UserProfileFields({ form, setForm, existingPhoto }) {
   const previewUrl = useMemo(() => (form.photoFile ? URL.createObjectURL(form.photoFile) : ""), [form.photoFile]);
@@ -106,7 +107,7 @@ export default function UserProfileFields({ form, setForm, existingPhoto }) {
       <FormField label="Date of Joining (DOJ)">
         <div style={{ position: "relative" }}>
           <FieldIcon icon={Calendar} />
-          <input className="inp" style={baseInp} type="date" value={form.doj || ""} onChange={(e) => setForm({ ...form, doj: e.target.value })} />
+          <DateInput className="inp" style={baseInp} value={form.doj || ""} onChange={(e) => setForm({ ...form, doj: e.target.value })} />
         </div>
       </FormField>
 

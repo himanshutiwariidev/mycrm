@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Calendar, ChevronDown } from "lucide-react";
+import DateInput from "./DateInput";
 
 const PRESETS = [
   { key: "today", label: "Today" },
@@ -150,15 +151,13 @@ export default function DateRangePicker({ value, onChange, allLabel }) {
           <div style={{ borderTop: "1px solid #f0f1f6", marginTop: 8, paddingTop: 12 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: ".07em", textTransform: "uppercase", padding: "2px 6px 10px" }}>Custom range</div>
             <div style={{ display: "flex", gap: 8, padding: "0 6px" }}>
-              <input
-                type="date"
+              <DateInput
                 value={customFrom}
                 max={customTo}
                 onChange={(e) => setCustomFrom(e.target.value)}
                 style={{ flex: 1, padding: "8px 10px", border: "1px solid #e2e6ef", borderRadius: 8, fontSize: 12.5, fontFamily: "inherit", color: "#0f172a" }}
               />
-              <input
-                type="date"
+              <DateInput
                 value={customTo}
                 min={customFrom}
                 onChange={(e) => setCustomTo(e.target.value)}

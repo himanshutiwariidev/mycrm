@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Mail, Send, X, RotateCw, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { getClientById, createPaymentReminder, sendPaymentReminder } from "../services/clientApi";
 import "./PaymentReminderDialog.css";
+import DateInput from "./DateInput";
 
 const TYPES = [
   { value: "first-reminder", label: "First reminder", hint: "Friendly — a payment is due" },
@@ -156,7 +157,7 @@ export default function PaymentReminderDialog({ clientId, contract, onClose, onS
             </label>
             <label className="prd-field">
               <span>Pay by</span>
-              <input type="date" min="2000-01-01" max="2100-12-31" value={form.dueDate} onChange={set("dueDate")} />
+              <DateInput min="2000-01-01" max="2100-12-31" value={form.dueDate} onChange={set("dueDate")} />
               <small>{form.dueDate ? "" : "Left empty, the email says \"On demand\""}</small>
             </label>
           </div>

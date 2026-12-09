@@ -6,6 +6,7 @@ import {
 import API from "../../services/api";
 import { ConfirmModal, FormField, IconBtn, Modal, T, baseInpNoIcon, fmtCurrency, fmtShortDate } from "./shared";
 import { addMonths, currentMonthKey, monthKey, monthLabel } from "../../utils/taskPeriods";
+import DateInput from "../../components/DateInput";
 
 // HR & Super Admin tracker for company SIM recharges, office WiFi / broadband
 // bills, and other recurring connectivity/utility recharges.
@@ -231,10 +232,10 @@ function RechargeFormModal({ initial, isRenew, users, onClose, onSaved }) {
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <FormField label="Recharge Date" required>
-            <input className="inp" type="date" style={baseInpNoIcon} value={form.rechargeDate} onChange={set("rechargeDate")} required />
+            <DateInput className="inp" style={baseInpNoIcon} value={form.rechargeDate} onChange={set("rechargeDate")} required />
           </FormField>
           <FormField label="Valid Till / Next Due">
-            <input className="inp" type="date" style={baseInpNoIcon} value={form.validTill} onChange={set("validTill")} />
+            <DateInput className="inp" style={baseInpNoIcon} value={form.validTill} onChange={set("validTill")} />
           </FormField>
         </div>
 

@@ -11,6 +11,7 @@ import {
   ATT_STATUS_META, AttStatCard, ChartCard, CustomTooltip, FieldIcon, KpiCard, T,
   baseFilter, fmtDateTime, fmtMin, fmtShortDate,
 } from "./shared";
+import DateInput from "../../components/DateInput";
 
 const LEAVE_STATUS_META = {
   pending:  { label: "Pending",  color: T.yellow, bg: T.yellowBg, border: T.yellowBorder, Icon: Hourglass    },
@@ -66,7 +67,7 @@ export default function AttendanceSection({
         </div>
         <div style={{ position: "relative" }}>
           <FieldIcon icon={Calendar} small />
-          <input type="date" value={attDashboardDate} onChange={e => setAttDashboardDate(e.target.value)} className="att-inp" style={baseFilter} />
+          <DateInput value={attDashboardDate} onChange={e => setAttDashboardDate(e.target.value)} className="att-inp" style={baseFilter} />
         </div>
       </div>
 
@@ -175,7 +176,7 @@ export default function AttendanceSection({
         <div style={{ padding: "18px 22px", borderBottom: `1px solid ${T.borderLight}`, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
           <div style={{ position: "relative" }}>
             <FieldIcon icon={Calendar} small />
-            <input type="date" value={attFilters.date} onChange={e => setAttFilter("date", e.target.value)} className="att-inp" style={baseFilter} />
+            <DateInput value={attFilters.date} onChange={e => setAttFilter("date", e.target.value)} className="att-inp" style={baseFilter} />
           </div>
           <div style={{ position: "relative" }}>
             <FieldIcon icon={Users} small />

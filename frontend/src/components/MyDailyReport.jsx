@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { NotebookPen, Plus, Trash2, Paperclip, ChevronLeft, ChevronRight, FileText, X, Save, Clock } from "lucide-react";
 import API from "../services/api";
 import { TASK_STATUS, todayIST, prettyDate, shiftDate, totalHours, openAttachment } from "./dailyReportShared";
+import DateInput from "./DateInput";
 
 // An employee's "Daily Report": what they worked on today (or an earlier day)
 // — tasks with a status and hours, a short summary and screenshots / PDFs —
@@ -111,7 +112,7 @@ export default function MyDailyReport() {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <button type="button" style={{ ...btn(), padding: 8 }} onClick={() => setDate((d) => shiftDate(d, -1))} aria-label="Previous day"><ChevronLeft size={15} /></button>
-          <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value > today ? today : e.target.value)} style={{ ...input, width: 150, background: "#fff" }} data-daily-date />
+          <DateInput value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value > today ? today : e.target.value)} style={{ ...input, width: 150, background: "#fff" }} data-daily-date />
           <button type="button" style={{ ...btn(), padding: 8, opacity: date >= today ? 0.4 : 1 }} disabled={date >= today} onClick={() => setDate((d) => shiftDate(d, 1))} aria-label="Next day"><ChevronRight size={15} /></button>
           {date !== today && <button type="button" style={btn()} onClick={() => setDate(today)}>Today</button>}
         </div>

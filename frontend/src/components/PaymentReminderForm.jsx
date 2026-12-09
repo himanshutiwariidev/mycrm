@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { createPaymentReminder, sendPaymentReminder, updatePaymentReminder } from "../services/clientApi";
 import "./PaymentReminderForm.css";
+import DateInput from "./DateInput";
 
 const PaymentReminderForm = ({ clientId, reminder, onSuccess, onCancel }) => {
   const [formData, setFormData] = useState({
@@ -125,8 +126,7 @@ const PaymentReminderForm = ({ clientId, reminder, onSuccess, onCancel }) => {
         <div className="form-row">
           <div className="form-group">
             <label>Due Date</label>
-            <input
-              type="date"
+            <DateInput
               name="dueDate"
               value={formData.dueDate}
               onChange={handleChange}

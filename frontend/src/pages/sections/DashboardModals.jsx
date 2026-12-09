@@ -14,6 +14,7 @@ import {
   fmtCurrency,
 } from "./shared";
 import UserProfileFields from "./UserProfileFields";
+import DateInput from "../../components/DateInput";
 
 export default function DashboardModals({
   users,
@@ -61,7 +62,7 @@ export default function DashboardModals({
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 14 }}>
               <FormField label="Task Title" span2><div style={{ position: "relative" }}><FieldIcon icon={ClipboardList} /><input className="inp" style={baseInp} type="text" placeholder="Task title" value={editTaskForm.title} onChange={e => setEditTaskForm({ ...editTaskForm, title: e.target.value })} required /></div></FormField>
               <FormField label="Assign To"><div style={{ position: "relative" }}><FieldIcon icon={User} /><select className="inp" style={{ ...baseInp, appearance: "none" }} value={editTaskForm.assignedTo} onChange={e => setEditTaskForm({ ...editTaskForm, assignedTo: e.target.value })}><option value="">Unassigned</option>{users.filter(u => u.role === "user").map(u => <option key={u._id} value={u._id}>{u.name}</option>)}</select></div></FormField>
-              <FormField label="Due Date"><div style={{ position: "relative" }}><FieldIcon icon={Calendar} /><input className="inp" style={baseInp} type="date" value={editTaskForm.dueDate} onChange={e => setEditTaskForm({ ...editTaskForm, dueDate: e.target.value })} /></div></FormField>
+              <FormField label="Due Date"><div style={{ position: "relative" }}><FieldIcon icon={Calendar} /><DateInput className="inp" style={baseInp} value={editTaskForm.dueDate} onChange={e => setEditTaskForm({ ...editTaskForm, dueDate: e.target.value })} /></div></FormField>
               <FormField label="Priority"><div style={{ position: "relative" }}><FieldIcon icon={AlertCircle} /><select className="inp" style={{ ...baseInp, appearance: "none" }} value={editTaskForm.priority} onChange={e => setEditTaskForm({ ...editTaskForm, priority: e.target.value })}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></FormField>
               <FormField label="Status" span2><div style={{ position: "relative" }}><FieldIcon icon={Activity} /><select className="inp" style={{ ...baseInp, appearance: "none" }} value={editTaskForm.status} onChange={e => setEditTaskForm({ ...editTaskForm, status: e.target.value })}><option value="pending">Pending</option><option value="in-progress">In Progress</option><option value="completed">Completed</option></select></div></FormField>
               <FormField label="Description" span2><textarea className="inp" style={{ ...baseInpNoIcon, minHeight: 80 }} placeholder="Optional description…" value={editTaskForm.description} onChange={e => setEditTaskForm({ ...editTaskForm, description: e.target.value })} /></FormField>

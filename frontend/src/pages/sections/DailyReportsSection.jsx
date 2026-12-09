@@ -4,6 +4,7 @@ import { NotebookPen, ChevronLeft, ChevronRight, RefreshCw, UserX, CheckCircle2,
 import API from "../../services/api";
 import { ConfirmModal, T } from "./shared";
 import { TASK_STATUS, todayIST, prettyDate, shiftDate, totalHours, openAttachment } from "../../components/dailyReportShared";
+import DateInput from "../../components/DateInput";
 
 // Super admin only: every employee's daily work report for a day, and who
 // hasn't submitted one yet.
@@ -170,7 +171,7 @@ export default function DailyReportsSection() {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <button type="button" style={{ ...btn, padding: 8 }} onClick={() => setDate((d) => shiftDate(d, -1))} aria-label="Previous day"><ChevronLeft size={15} /></button>
-          <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ border: `1px solid ${T.border}`, borderRadius: 10, padding: "7px 10px", fontFamily: "inherit", fontSize: 13 }} data-daily-admin-date />
+          <DateInput value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ border: `1px solid ${T.border}`, borderRadius: 10, padding: "7px 10px", fontFamily: "inherit", fontSize: 13 }} data-daily-admin-date />
           <button type="button" style={{ ...btn, padding: 8, opacity: date >= today ? 0.4 : 1 }} disabled={date >= today} onClick={() => setDate((d) => shiftDate(d, 1))} aria-label="Next day"><ChevronRight size={15} /></button>
           {date !== today && <button type="button" style={btn} onClick={() => setDate(today)}>Today</button>}
           <button type="button" style={btn} onClick={load} disabled={loading}><RefreshCw size={13} /> Refresh</button>

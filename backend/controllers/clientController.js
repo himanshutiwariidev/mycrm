@@ -39,7 +39,7 @@ const resolveSalesPersonFields = async (value) => {
 
 exports.createClient = async (req, res) => {
   try {
-    const { referredBy, clientName, email, phone, companyName, gstNo,tanNo,salesPerson,leadSource,clientType,businessCategory,projectType, projectName, address, city, state, country, zipCode, contactPerson, designation, status, activeStatus, notes, password } = req.body;
+    const { referredBy, clientName, email, phone, companyName, brandName, gstNo,tanNo,salesPerson,leadSource,clientType,businessCategory,projectType, projectName, address, city, state, country, zipCode, contactPerson, designation, status, activeStatus, notes, password } = req.body;
 
     if (!clientName || !phone) {
       return res.status(400).json({ message: "Client name and phone are required" });
@@ -86,6 +86,7 @@ exports.createClient = async (req, res) => {
       email: normalizedEmail,
       phone,
       companyName,
+      brandName: brandName ? String(brandName).trim() : undefined,
       gstNo,
       tanNo,
       salesPerson: resolvedSalesPerson.salesPerson,
@@ -725,7 +726,7 @@ const IMPORT_HEADER_ALIASES = {
 
 const CLIENT_ENUMS = {
   leadSource: ["cold call", "visit", "self", "telecaller", "client reference", "company reference", "other"],
-  clientType: ["pvt ltd", "ltd", "llp", "huf", "proprietor", "other"],
+  clientType: ["pvt ltd", "ltd", "llp", "partnership", "huf", "proprietor", "other"],
   projectType: ["service", "product"],
   status: ["open", "converted", "cold", "ni"],
   activeStatus: ["active", "inactive"],

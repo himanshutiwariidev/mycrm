@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertCircle, Calendar, ClipboardList, Plus, User } from "lucide-react";
 import { FieldIcon, FormField, T, baseInp, baseInpNoIcon } from "./shared";
+import DateInput from "../../components/DateInput";
 
 export default function CreateTaskSection({ users, taskForm, setTaskForm, handleCreateTask, busy = false }) {
   return (
@@ -19,7 +20,7 @@ export default function CreateTaskSection({ users, taskForm, setTaskForm, handle
               <div style={{ position: "relative" }}><FieldIcon icon={User} /><select className="inp" style={{ ...baseInp, appearance: "none" }} value={taskForm.assignedTo} onChange={e => setTaskForm({ ...taskForm, assignedTo: e.target.value })}><option value="">Select a user</option>{users.filter(u => u.role === "user").map(u => <option key={u._id} value={u._id}>{u.name}</option>)}</select></div>
             </FormField>
             <FormField label="Due Date">
-              <div style={{ position: "relative" }}><FieldIcon icon={Calendar} /><input className="inp" style={baseInp} type="date" value={taskForm.dueDate} onChange={e => setTaskForm({ ...taskForm, dueDate: e.target.value })} /></div>
+              <div style={{ position: "relative" }}><FieldIcon icon={Calendar} /><DateInput className="inp" style={baseInp} value={taskForm.dueDate} onChange={e => setTaskForm({ ...taskForm, dueDate: e.target.value })} /></div>
             </FormField>
             <FormField label="Priority" span2>
               <div style={{ position: "relative" }}><FieldIcon icon={AlertCircle} /><select className="inp" style={{ ...baseInp, appearance: "none" }} value={taskForm.priority} onChange={e => setTaskForm({ ...taskForm, priority: e.target.value })}><option value="low">Low Priority</option><option value="medium">Medium Priority</option><option value="high">High Priority</option></select></div>

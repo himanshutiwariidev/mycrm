@@ -58,7 +58,7 @@ const STATUS_OPTIONS = [
 // Anything saved on a client that's NOT in this set automatically surfaces under
 // "Custom Information" below — so newly added onboarding fields show up with no code changes.
 const KNOWN_CLIENT_FIELDS = new Set([
-  "_id", "__v", "clientName", "email", "phone", "companyName", "gstNo", "tanNo",
+  "_id", "__v", "clientName", "email", "phone", "companyName", "brandName", "gstNo", "tanNo",
   "salesPerson", "leadSource", "referredBy", "clientType", "businessCategory", "projectType", "projectName",
   "address", "city", "state", "country", "zipCode", "contactPerson", "designation",
   "status", "activeStatus", "totalProjects", "totalAmount", "notes", "onboardedAt",
@@ -451,6 +451,7 @@ export default function ClientDetailPage() {
 
           <div className="cdx-group">
             <div className="cdx-group-title">Business &amp; Lead</div>
+            <KV label="Brand Name" value={client.brandName} />
             <KV label="Client Type" value={client.clientType} cap />
             <KV label="Category" value={clientCategoryLabel(client.businessCategory, categories)} />
             <KV label="Deals In" value={client.projectType} cap />

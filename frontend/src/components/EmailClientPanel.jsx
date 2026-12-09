@@ -8,6 +8,7 @@ import { monthLabel } from "../utils/taskPeriods";
 import PaymentReminderDialog from "./PaymentReminderDialog";
 import "./PaymentReminderDialog.css";
 import "./EmailClientPanel.css";
+import DateInput from "./DateInput";
 
 const fmtINR = (n) => `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -79,7 +80,7 @@ function RenewalForm({ contracts, onSent, disabled }) {
       <div className="prd-grid">
         <label className="prd-field">
           <span>Renewal date</span>
-          <input type="date" min="2000-01-01" max="2100-12-31" value={form.renewalDate} onChange={set("renewalDate")} data-renewal-date />
+          <DateInput min="2000-01-01" max="2100-12-31" value={form.renewalDate} onChange={set("renewalDate")} data-renewal-date />
         </label>
         <label className="prd-field">
           <span>Renewal amount</span>

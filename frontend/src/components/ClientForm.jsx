@@ -22,6 +22,7 @@ const CLIENT_TYPES = [
   { value: "pvt ltd", label: "Pvt Ltd" },
   { value: "ltd", label: "Ltd" },
   { value: "llp", label: "LLP" },
+  { value: "partnership", label: "Partnership" },
   { value: "huf", label: "HUF" },
   { value: "proprietor", label: "Proprietor" },
   { value: "other", label: "Other" },
@@ -166,6 +167,7 @@ const ClientForm = ({ client, onSuccess, onCancel }) => {
     email: "",
     phone: "",
     companyName: "",
+    brandName: "",
     gstNo: "",
     tanNo: "",
     salesPerson: "",
@@ -214,6 +216,7 @@ const ClientForm = ({ client, onSuccess, onCancel }) => {
       setFormData({
         ...client,
         businessCategory: client.businessCategory || "",
+        brandName: client.brandName || "",
         referredBy: client.referredBy || "",
         salesPerson: client.salesPerson?._id || client.salesPerson || client.salesPersonName || "",
       });
@@ -415,7 +418,10 @@ const ClientForm = ({ client, onSuccess, onCancel }) => {
               <input type="tel" name="phone" value={formData.phone} onChange={handleChange} required placeholder="Phone number" inputMode="tel" />
             </Field>
             <Field label="Company Name">
-              <input type="text" name="companyName" value={formData.companyName} onChange={handleChange} placeholder="Business / brand name" />
+              <input type="text" name="companyName" value={formData.companyName} onChange={handleChange} placeholder="Registered business name" />
+            </Field>
+            <Field label="Brand Name">
+              <input type="text" name="brandName" value={formData.brandName} onChange={handleChange} placeholder="Brand the client sells under" maxLength={160} />
             </Field>
             <Field label="Email">
               <input type="email" name="email" value={formData.email} onChange={handleChange} placeholder="name@company.com" />

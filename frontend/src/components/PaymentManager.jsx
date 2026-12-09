@@ -3,6 +3,7 @@ import { Trash2, Mail, Ban, Undo2, MoreHorizontal } from "lucide-react";
 import { addPayment, deletePayment, writeOffBadDebt, undoBadDebt } from "../services/clientApi";
 import "./PaymentManager.css";
 import PaymentReminderDialog from "./PaymentReminderDialog";
+import DateInput from "./DateInput";
 
 const PAYMENT_METHODS = ["NEFT", "RTGS", "Bank Draft", "UPI", "Cash", "Cheque", "Card Swap", "P Account", "Other"];
 
@@ -467,8 +468,7 @@ const PaymentManager = ({ contract, onUpdated }) => {
           </div>
           <div className="form-field">
             <label>Payment Date</label>
-            <input
-              type="date"
+            <DateInput
               name="paymentDate"
               min={MIN_DATE}
               max={MAX_DATE}
@@ -563,8 +563,7 @@ const PaymentManager = ({ contract, onUpdated }) => {
           ) : (
             <div className="form-field">
               <label>Next Due Date (optional)</label>
-              <input
-                type="date"
+              <DateInput
                 name="nextDueDate"
                 min={form.paymentDate || MIN_DATE}
                 max={MAX_DATE}

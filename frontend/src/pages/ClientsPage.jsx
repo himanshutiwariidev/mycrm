@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ArrowRight, ArrowUpRight, BarChart3, Calendar, CheckCircle2, ChevronLeft, ChevronRight, Download,
-  FileText, Inbox, LayoutGrid, List, Mail, MapPin, Phone, PieChart as PieIcon, Plus, Search,
-  Snowflake, Trash2, Trophy, Upload, UserCheck, Users, X,
+  CalendarCheck, CalendarDays, FileText, LayoutGrid, List, Mail, MapPin, Phone, PieChart as PieIcon, Plus, Search,
+  Trash2, Trophy, Upload, UserX, Users, X,
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -30,10 +30,14 @@ const STATUS_META = {
   cold: { label: "Cold", short: "Cold", color: "#7c3aed", bg: "#f1ebff" },
   ni: { label: "Not Interested", short: "Not Interested", color: "#e11d48", bg: "#ffe4e9" },
 };
-const STATUS_KEYS = Object.keys(STATUS_META);
 
-const CLIENT_TYPE_OPTIONS = ["pvt ltd", "ltd", "llp", "huf", "proprietor", "other"];
-const TYPE_LABELS = { "pvt ltd": "Pvt Ltd", ltd: "Ltd", llp: "LLP", huf: "HUF", proprietor: "Proprietor", other: "Other" };
+// The Clients section lists converted clients only — open / cold / not
+// interested leads are worked from Telecalling, not here.
+const isConverted = (c) => c.status === "converted";
+
+const CLIENT_TYPE_OPTIONS = ["pvt ltd", "ltd", "llp", "huf", "proprietor", "partnership", "other"];
+const TYPE_LABELS = { "pvt ltd": "Pvt Ltd", ltd: "Ltd", llp: "LLP", huf: "HUF", proprietor: "Proprietor", partnership: "Partnership", other: "Other" };
+const TYPE_COLORS = ["#2563eb", "#16a34a", "#ea580c", "#7c3aed", "#0891b2", "#db2777", "#ca8a04", "#64748b"];
 const titleCase = (v = "") => v.replace(/\b\w/g, (c) => c.toUpperCase());
 
 const initials = (name = "") =>
@@ -184,11 +188,6 @@ function MonthTooltip({ active, payload, label }) {
   return (
     <div className="cl-tooltip">
       <div className="cl-tooltip-title">{label} · {plural(total, "client")}</div>
-      {[...payload].reverse().map((p) => (
-        <div key={p.dataKey} className="cl-tooltip-row">
-          <i style={{ background: p.color }} />{STATUS_META[p.dataKey]?.label}<b>{p.value}</b>
-        </div>
-      ))}
     </div>
   );
 }
@@ -212,7 +211,6 @@ const ClientsPage = ({ embedded = false } = {}) => {
   const [importResult, setImportResult] = useState(null);
 
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [clientTypeFilter, setClientTypeFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [salesPersonFilter, setSalesPersonFilter] = useState("all");
@@ -227,7 +225,7 @@ const ClientsPage = ({ embedded = false } = {}) => {
 
   // The page number belongs to one set of filters: change any filter and the
   // list starts again from page 1.
-  const filterKey = [searchTerm, statusFilter, clientTypeFilter, categoryFilter, salesPersonFilter, dateRange.presetKey, +dateRange.start, +dateRange.end].join("|");
+  const filterKey = [searchTerm, clientTypeFilter, categoryFilter, salesPersonFilter, dateRange.presetKey, +dateRange.start, +dateRange.end].join("|");
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
   const page = pageState.key === filterKey ? pageState.page : 1;
   const setPage = (p) => setPageState({ key: filterKey, page: p });
@@ -238,7 +236,7 @@ const ClientsPage = ({ embedded = false } = {}) => {
     setLoading(true);
     try {
       const response = await getAllClients();
-      setClients(response.data.clients || []);
+      setClients((response.data.clients || []).filter(isConverted));
     } catch (error) {
       console.error("Error loading clients:", error);
       toast.error(error.response?.data?.message || "Couldn't load clients");
@@ -257,7 +255,11 @@ const ClientsPage = ({ embedded = false } = {}) => {
   const scrollToDirectory = () =>
     requestAnimationFrame(() => directoryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
 
-  const filterByStatus = (status) => { setStatusFilter(status); scrollToDirectory(); };
+  const filterByDate = (presetKey) => {
+    setSalesPersonFilter("all");
+    setDateRange(presetKey === "all" ? (r) => ({ ...r, presetKey: "all" }) : { ...computeRangeForPreset(presetKey), presetKey });
+    scrollToDirectory();
+  };
   const filterBySalesPerson = (id) => { setSalesPersonFilter(id); scrollToDirectory(); };
 
   const handleAddClient = () => setShowForm(true);
@@ -291,11 +293,7 @@ const ClientsPage = ({ embedded = false } = {}) => {
   };
 
   // ── Derived data ──────────────────────────────────────────────────────────
-  const counts = useMemo(() => {
-    const c = { all: clients.length };
-    STATUS_KEYS.forEach((k) => { c[k] = clients.filter((cl) => cl.status === k).length; });
-    return c;
-  }, [clients]);
+  const counts = { all: clients.length };
 
   const months = useMemo(() => lastMonths(now), [now]);
   const thisMonthStart = months[months.length - 1].start;
@@ -308,22 +306,22 @@ const ClientsPage = ({ embedded = false } = {}) => {
       added: clients.filter((c) => pred(c) && clientDate(c) >= thisMonthStart).length,
       trend: months.map((m) => ({ value: clients.filter((c) => pred(c) && clientDate(c) < m.end).length })),
     });
+    const yearStart = new Date(now.getFullYear(), 0, 1);
+    const monthly = months.map((m) => ({ value: clients.filter((c) => clientDate(c) >= m.start && clientDate(c) < m.end).length }));
+    const thisMonth = monthly[monthly.length - 1].value;
     return {
       total: build(() => true),
-      open: build((c) => c.status === "open"),
-      converted: build((c) => c.status === "converted"),
-      lost: build((c) => c.status === "cold" || c.status === "ni"),
+      month: { value: thisMonth, added: thisMonth, trend: monthly },
+      year: build((c) => clientDate(c) >= yearStart),
+      unassigned: build((c) => !salesKey(c)),
     };
-  }, [clients, months, thisMonthStart]);
+  }, [clients, months, thisMonthStart, now]);
 
-  const monthlyAdds = useMemo(() => months.map((m) => {
-    const row = { label: m.label };
-    STATUS_KEYS.forEach((k) => {
-      row[k] = clients.filter((c) => c.status === k && clientDate(c) >= m.start && clientDate(c) < m.end).length;
-    });
-    return row;
-  }), [clients, months]);
-  const addedInWindow = monthlyAdds.reduce((sum, r) => sum + STATUS_KEYS.reduce((s, k) => s + r[k], 0), 0);
+  const monthlyAdds = useMemo(() => months.map((m) => ({
+    label: m.label,
+    converted: clients.filter((c) => clientDate(c) >= m.start && clientDate(c) < m.end).length,
+  })), [clients, months]);
+  const addedInWindow = monthlyAdds.reduce((sum, r) => sum + r.converted, 0);
 
   const donutClients = useMemo(() => clients.filter((c) => {
     if (donutRange === "all") return true;
@@ -331,9 +329,22 @@ const ClientsPage = ({ embedded = false } = {}) => {
     if (donutRange === "year") return d.getFullYear() === now.getFullYear();
     return d >= thisMonthStart;
   }), [clients, donutRange, now, thisMonthStart]);
-  const statusBreakdown = STATUS_KEYS.map((key) => ({ key, ...STATUS_META[key], count: donutClients.filter((c) => c.status === key).length }));
-  const donutTotal = statusBreakdown.reduce((sum, s) => sum + s.count, 0);
-  const conversionRate = donutTotal ? Math.round(((statusBreakdown.find((s) => s.key === "converted")?.count || 0) / donutTotal) * 100) : 0;
+  const typeBreakdown = useMemo(() => {
+    const byType = new Map();
+    donutClients.forEach((c) => {
+      const key = c.clientType || "unset";
+      byType.set(key, (byType.get(key) || 0) + 1);
+    });
+    return [...byType.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, count], i) => ({
+        key,
+        count,
+        label: key === "unset" ? "Not set" : TYPE_LABELS[key] || titleCase(key),
+        color: key === "unset" ? "#cbd5e1" : TYPE_COLORS[i % TYPE_COLORS.length],
+      }));
+  }, [donutClients]);
+  const donutTotal = donutClients.length;
 
   const salesPersonOptions = useMemo(() => Array.from(
     new Map(clients.map((c) => (salesKey(c) ? [salesKey(c), salesName(c)] : null)).filter(Boolean)).entries()
@@ -343,13 +354,12 @@ const ClientsPage = ({ embedded = false } = {}) => {
     clients.reduce((map, c) => {
       const key = salesKey(c);
       if (!key) return map;
-      const entry = map.get(key) || { id: key, name: salesName(c), count: 0, converted: 0 };
+      const entry = map.get(key) || { id: key, name: salesName(c), count: 0 };
       entry.count += 1;
-      if (c.status === "converted") entry.converted += 1;
       map.set(key, entry);
       return map;
     }, new Map()).values()
-  ).sort((a, b) => b.count - a.count || b.converted - a.converted), [clients]);
+  ).sort((a, b) => b.count - a.count), [clients]);
   const unassignedCount = clients.filter((c) => !salesKey(c)).length;
   const showLeaderboard = leaderboard.length > 1;
   const visibleLeaders = showAllSalesPersons ? leaderboard : leaderboard.slice(0, 5);
@@ -358,29 +368,26 @@ const ClientsPage = ({ embedded = false } = {}) => {
   const filteredClients = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return clients.filter((client) => {
-      const matchesSearch = !q || [client.clientName, client.companyName, client.email, client.phone, client.city]
+      const matchesSearch = !q || [client.clientName, client.companyName, client.brandName, client.email, client.phone, client.city]
         .some((v) => (v || "").toLowerCase().includes(q));
-      const matchesStatus = statusFilter === "all" || client.status === statusFilter
-        || (statusFilter === "lost" && (client.status === "cold" || client.status === "ni"));
       const matchesType = clientTypeFilter === "all" || client.clientType === clientTypeFilter;
       const matchesCategory = categoryFilter === "all" || client.businessCategory === categoryFilter;
       const matchesSales = salesPersonFilter === "all"
         || (salesPersonFilter === "none" ? !salesKey(client) : salesKey(client) === salesPersonFilter);
       const matchesDate = !dateFilterActive || (clientDate(client) >= dateRange.start && clientDate(client) <= dateRange.end);
-      return matchesSearch && matchesStatus && matchesType && matchesCategory && matchesSales && matchesDate;
+      return matchesSearch && matchesType && matchesCategory && matchesSales && matchesDate;
     });
-  }, [clients, searchTerm, statusFilter, clientTypeFilter, categoryFilter, salesPersonFilter, dateFilterActive, dateRange]);
+  }, [clients, searchTerm, clientTypeFilter, categoryFilter, salesPersonFilter, dateFilterActive, dateRange]);
 
   const totalPages = Math.max(1, Math.ceil(filteredClients.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pageClients = filteredClients.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const allPageSelected = pageClients.length > 0 && pageClients.every((c) => selectedClientIds.has(c._id));
   const allFilteredSelected = filteredClients.length > 0 && filteredClients.every((c) => selectedClientIds.has(c._id));
-  const filtersActive = Boolean(searchTerm.trim()) || statusFilter !== "all" || clientTypeFilter !== "all" || categoryFilter !== "all" || salesPersonFilter !== "all" || dateFilterActive;
+  const filtersActive = Boolean(searchTerm.trim()) || clientTypeFilter !== "all" || categoryFilter !== "all" || salesPersonFilter !== "all" || dateFilterActive;
 
   const clearFilters = () => {
     setSearchTerm("");
-    setStatusFilter("all");
     setClientTypeFilter("all");
     setCategoryFilter("all");
     setSalesPersonFilter("all");
@@ -431,8 +438,6 @@ const ClientsPage = ({ embedded = false } = {}) => {
   const openClient = (id) => navigate(`/clients/${id}`);
   const subtitleFor = (c) => [c.companyName ? c.clientName : null, c.city].filter(Boolean).join(" · ");
 
-  const tabs = [{ key: "all", label: "All Clients", color: "#0f172a" }, ...STATUS_KEYS.map((k) => ({ key: k, label: STATUS_META[k].label, color: STATUS_META[k].color }))];
-
   return (
     <div className={`cl-page${embedded ? "" : " cl-page-standalone"}`}>
       <input ref={importInputRef} type="file" accept=".csv,.xls,.xlsx,.numbers" onChange={handleImportFile} style={{ display: "none" }} />
@@ -442,7 +447,7 @@ const ClientsPage = ({ embedded = false } = {}) => {
         <div className="cl-title">
           <h2>Clients Overview</h2>
           <p>
-            {loading ? "Loading your clients…" : <>{plural(counts.all, "client")} · <b>{kpi.total.added}</b> added this month · {conversionRate}% converted</>}
+            {loading ? "Loading your clients…" : <>{plural(counts.all, "client")} · <b>{kpi.total.added}</b> added this month</>}
           </p>
         </div>
         <div className="cl-actions">
@@ -488,23 +493,23 @@ const ClientsPage = ({ embedded = false } = {}) => {
       <div className="cl-row cl-row-kpi">
         <KpiHero tone="orange" Icon={Users} iconColor="#ea580c" iconBg="#ffe2c7" label="Total Clients"
           value={kpi.total.value} added={kpi.total.added} trend={kpi.total.trend} sparkColor="#f08a2c"
-          active={false} onClick={() => filterByStatus("all")} />
-        <KpiHero tone="blue" Icon={Inbox} iconColor="#2563eb" iconBg="#d9e6fd" label="Open Leads"
-          value={kpi.open.value} added={kpi.open.added} trend={kpi.open.trend} sparkColor="#2563eb"
-          active={statusFilter === "open"} onClick={() => filterByStatus("open")} />
-        <KpiHero tone="green" Icon={UserCheck} iconColor="#16a34a" iconBg="#d3f5df" label="Converted Clients"
-          value={kpi.converted.value} added={kpi.converted.added} trend={kpi.converted.trend} sparkColor="#16a34a"
-          active={statusFilter === "converted"} onClick={() => filterByStatus("converted")} />
-        <KpiHero tone="purple" Icon={Snowflake} iconColor="#7c3aed" iconBg="#e9ddff" label="Cold / Not Interested"
-          value={kpi.lost.value} added={kpi.lost.added} trend={kpi.lost.trend} sparkColor="#8b5cf6"
-          active={statusFilter === "lost"} onClick={() => filterByStatus("lost")} />
+          active={false} onClick={() => filterByDate("all")} />
+        <KpiHero tone="blue" Icon={CalendarCheck} iconColor="#2563eb" iconBg="#d9e6fd" label="Added This Month"
+          value={kpi.month.value} added={kpi.month.added} trend={kpi.month.trend} sparkColor="#2563eb"
+          active={dateRange.presetKey === "thisMonth"} onClick={() => filterByDate("thisMonth")} />
+        <KpiHero tone="green" Icon={CalendarDays} iconColor="#16a34a" iconBg="#d3f5df" label="Added This Year"
+          value={kpi.year.value} added={kpi.year.added} trend={kpi.year.trend} sparkColor="#16a34a"
+          active={dateRange.presetKey === "thisYear"} onClick={() => filterByDate("thisYear")} />
+        <KpiHero tone="purple" Icon={UserX} iconColor="#7c3aed" iconBg="#e9ddff" label="Without Sales Person"
+          value={kpi.unassigned.value} added={kpi.unassigned.added} trend={kpi.unassigned.trend} sparkColor="#8b5cf6"
+          active={salesPersonFilter === "none"} onClick={() => filterBySalesPerson("none")} />
       </div>
 
       {/* ── Insights ── */}
       <div className={`cl-row cl-row-insights${showLeaderboard ? "" : " no-leaders"}`}>
         <div className="cl-card">
           <div className="cl-card-head">
-            <CardTitle Icon={PieIcon} color="#2563eb" bg="#e8efff">Clients by Status</CardTitle>
+            <CardTitle Icon={PieIcon} color="#2563eb" bg="#e8efff">Clients by Type</CardTitle>
             <select className="cl-pill-select" value={donutRange} onChange={(e) => setDonutRange(e.target.value)} aria-label="Period">
               <option value="all">All Time</option>
               <option value="year">This Year</option>
@@ -515,11 +520,11 @@ const ClientsPage = ({ embedded = false } = {}) => {
             <div className="cl-donut">
               <PieChart width={124} height={124}>
                 <Pie
-                  data={donutTotal ? statusBreakdown.filter((s) => s.count) : [{ key: "empty", count: 1 }]}
+                  data={donutTotal ? typeBreakdown : [{ key: "empty", count: 1 }]}
                   dataKey="count" cx="50%" cy="50%" innerRadius={45} outerRadius={62}
                   startAngle={90} endAngle={-270} stroke="none" paddingAngle={donutTotal ? 2 : 0} isAnimationActive={false}
                 >
-                  {(donutTotal ? statusBreakdown.filter((s) => s.count) : [{ key: "empty" }]).map((s) => (
+                  {(donutTotal ? typeBreakdown : [{ key: "empty" }]).map((s) => (
                     <Cell key={s.key} fill={s.color || "#e2e8f0"} />
                   ))}
                 </Pie>
@@ -530,8 +535,9 @@ const ClientsPage = ({ embedded = false } = {}) => {
               </div>
             </div>
             <div className="cl-legend">
-              {statusBreakdown.map((s) => (
-                <button key={s.key} type="button" className="cl-legend-row" onClick={() => filterByStatus(s.key)} title={`Show ${s.label.toLowerCase()}`}>
+              {typeBreakdown.slice(0, 6).map((s) => (
+                <button key={s.key} type="button" className="cl-legend-row" disabled={s.key === "unset"}
+                  onClick={() => { setClientTypeFilter(s.key); scrollToDirectory(); }} title={`Show ${s.label} clients`}>
                   <i style={{ background: s.color }} />
                   <span className="cl-legend-label">{s.label}</span>
                   <span className="cl-legend-value">
@@ -556,15 +562,9 @@ const ClientsPage = ({ embedded = false } = {}) => {
                 <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "#cbd5e1" }} tick={{ fill: "#64748b", fontSize: 11.5 }} />
                 <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} width={40} />
                 <Tooltip content={<MonthTooltip />} cursor={{ fill: "rgba(37,99,235,.06)" }} />
-                {STATUS_KEYS.map((k, i) => (
-                  <Bar key={k} dataKey={k} stackId="m" fill={STATUS_META[k].color} maxBarSize={34}
-                    radius={i === STATUS_KEYS.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
-                ))}
+                <Bar dataKey="converted" fill={STATUS_META.converted.color} maxBarSize={34} radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
-          </div>
-          <div className="cl-mini-legend">
-            {STATUS_KEYS.map((k) => <span key={k}><i style={{ background: STATUS_META[k].color }} />{STATUS_META[k].short}</span>)}
           </div>
         </div>
 
@@ -585,7 +585,7 @@ const ClientsPage = ({ embedded = false } = {}) => {
                   <span className="cl-leader-body">
                     <span className="cl-leader-top">
                       <span className="cl-leader-name">{sp.name}</span>
-                      <span className="cl-leader-count"><b>{sp.count}</b> {sp.count === 1 ? "client" : "clients"} · {sp.converted} won</span>
+                      <span className="cl-leader-count"><b>{sp.count}</b> {sp.count === 1 ? "client" : "clients"}</span>
                     </span>
                     <span className="cl-leader-bar"><span style={{ width: `${Math.max(6, (sp.count / topCount) * 100)}%` }} /></span>
                   </span>
@@ -612,22 +612,6 @@ const ClientsPage = ({ embedded = false } = {}) => {
             <button type="button" className={viewMode === "list" ? "is-active" : ""} title="List view" onClick={() => changeView("list")}><List size={15} strokeWidth={2.2} /></button>
             <button type="button" className={viewMode === "grid" ? "is-active" : ""} title="Card view" onClick={() => changeView("grid")}><LayoutGrid size={15} strokeWidth={2.2} /></button>
           </div>
-        </div>
-
-        <div className="cl-tabs" role="tablist">
-          {tabs.map((t) => {
-            // The "Cold / Not Interested" card filters to both statuses at once.
-            const selected = statusFilter === t.key || (statusFilter === "lost" && (t.key === "cold" || t.key === "ni"));
-            return (
-            <button key={t.key} type="button" role="tab" aria-selected={selected}
-              className={`cl-tab${selected ? " is-active" : ""}`} onClick={() => setStatusFilter(t.key)}
-              style={{ "--tab-color": t.color }}>
-              {t.key !== "all" && <i style={{ background: t.color }} />}
-              {t.label}
-              <span className="cl-tab-count">{counts[t.key] ?? 0}</span>
-            </button>
-            );
-          })}
         </div>
 
         <div className="cl-toolbar">

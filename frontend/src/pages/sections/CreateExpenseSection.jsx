@@ -1,6 +1,7 @@
 import React from "react";
 import { Calendar, CreditCard, IndianRupee, Layers, Plus, Receipt } from "lucide-react";
 import { FieldIcon, FormField, T, baseInp, baseInpNoIcon } from "./shared";
+import DateInput from "../../components/DateInput";
 
 const CATEGORIES = ["Salary", "Rent", "Utilities", "Marketing", "Software & Tools", "Office Supplies", "Travel", "Professional Fees", "Other"];
 const PAYMENT_METHODS = ["NEFT", "RTGS", "Bank Draft", "UPI", "Cash", "Cheque", "Card Swap", "Other"];
@@ -25,7 +26,7 @@ export default function CreateExpenseSection({ expenseForm, setExpenseForm, hand
               <div style={{ position: "relative" }}><FieldIcon icon={Layers} /><select className="inp" style={{ ...baseInp, appearance: "none" }} value={expenseForm.category} onChange={e => setExpenseForm({ ...expenseForm, category: e.target.value })}>{CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</select></div>
             </FormField>
             <FormField label="Expense Date">
-              <div style={{ position: "relative" }}><FieldIcon icon={Calendar} /><input className="inp" style={baseInp} type="date" value={expenseForm.expenseDate} onChange={e => setExpenseForm({ ...expenseForm, expenseDate: e.target.value })} /></div>
+              <div style={{ position: "relative" }}><FieldIcon icon={Calendar} /><DateInput className="inp" style={baseInp} value={expenseForm.expenseDate} onChange={e => setExpenseForm({ ...expenseForm, expenseDate: e.target.value })} /></div>
             </FormField>
             <FormField label="Payment Method">
               <div style={{ position: "relative" }}><FieldIcon icon={CreditCard} /><select className="inp" style={{ ...baseInp, appearance: "none" }} value={expenseForm.paymentMethod} onChange={e => setExpenseForm({ ...expenseForm, paymentMethod: e.target.value })}>{PAYMENT_METHODS.map(m => <option key={m} value={m}>{m}</option>)}</select></div>

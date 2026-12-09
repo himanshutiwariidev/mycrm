@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import API from "../../services/api";
 import { ConfirmModal, FormField, IconBtn, Modal, T, baseInpNoIcon, fmtShortDate } from "./shared";
+import DateInput from "../../components/DateInput";
 
 // Company assets handed to employees — SIM cards, laptops and mobile phones:
 // who has which one, since when, and the handover history.
@@ -111,13 +112,13 @@ function AssetForm({ type, asset, users, onClose, onSaved }) {
               <EmployeeSelect users={users} value={form.assignedTo} onChange={(v) => setForm((f) => ({ ...f, assignedTo: v }))} />
             </FormField>
             <FormField label="Given on">
-              <input className="inp" style={baseInpNoIcon} type="date" value={form.assignedOn} onChange={set("assignedOn")} disabled={!form.assignedTo} />
+              <DateInput className="inp" style={baseInpNoIcon} value={form.assignedOn} onChange={set("assignedOn")} disabled={!form.assignedTo} />
             </FormField>
           </div>
         )}
         {editing && asset.assignedTo && (
           <FormField label={`Given to ${asset.assignedTo.name} on`}>
-            <input className="inp" style={baseInpNoIcon} type="date" value={form.assignedOn} onChange={set("assignedOn")} />
+            <DateInput className="inp" style={baseInpNoIcon} value={form.assignedOn} onChange={set("assignedOn")} />
           </FormField>
         )}
         <FormField label="Notes">
@@ -162,7 +163,7 @@ function AssignModal({ asset, users, onClose, onSaved }) {
           {asset.assignedTo && <div style={{ marginTop: 4 }}>Currently with <strong>{asset.assignedTo.name}</strong> — they&apos;ll be recorded as returned on this date.</div>}
         </div>
         <FormField label="Employee *"><EmployeeSelect users={users} value={userId} onChange={setUserId} /></FormField>
-        <FormField label="Given on"><input className="inp" style={baseInpNoIcon} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></FormField>
+        <FormField label="Given on"><DateInput className="inp" style={baseInpNoIcon} value={date} onChange={(e) => setDate(e.target.value)} /></FormField>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
           <button type="button" style={btn()} onClick={onClose}>Cancel</button>
           <button type="submit" style={{ ...btn("primary"), opacity: !userId || saving ? 0.6 : 1 }} disabled={!userId || saving} data-asset-assign-save>{saving ? "Saving…" : "Give"}</button>
@@ -197,7 +198,7 @@ function ReturnModal({ asset, onClose, onSaved }) {
     <Modal title={`Return from ${asset.assignedTo?.name}`} onClose={onClose} width={440}>
       <form onSubmit={submit} style={{ display: "grid", gap: 14 }}>
         <div style={{ fontSize: 13, color: T.textSecondary }}><strong style={{ color: T.textPrimary }}>{asset.name}</strong>{asset.identifier ? ` · ${asset.identifier}` : ""} comes back to the office.</div>
-        <FormField label="Returned on"><input className="inp" style={baseInpNoIcon} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></FormField>
+        <FormField label="Returned on"><DateInput className="inp" style={baseInpNoIcon} value={date} onChange={(e) => setDate(e.target.value)} /></FormField>
         <FormField label="Note (optional)"><input className="inp" style={baseInpNoIcon} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Left the company, screen scratched" /></FormField>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
           <button type="button" style={btn()} onClick={onClose}>Cancel</button>
