@@ -37,6 +37,13 @@ const longDate = (value) => {
   if (Number.isNaN(d.getTime())) return String(value);
   return `${ordinal(d.getDate())} ${d.toLocaleDateString("en-IN", { month: "long" })} ${d.getFullYear()}`;
 };
+/** 2026-12-09 → "9 December 2026" (matches the offer letter sample). */
+const plainDate = (value) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return `${d.getDate()} ${d.toLocaleDateString("en-IN", { month: "long" })} ${d.getFullYear()}`;
+};
 
 function pronouns(salutation) {
   if (salutation === "Mr.") return { he: "he", He: "He", his: "his", His: "His", him: "him" };
@@ -119,12 +126,12 @@ function terms(doc, rows) {
   rows.filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "").forEach(([label, value], i) => {
     if (doc.y > PAGE.h - BOTTOM - 30) doc.addPage();
     const y = doc.y;
-    doc.font("Times-Bold").fontSize(11).fillColor(INK).text(`${i + 1}. ${label}`, X + 8, y, { width: labelW });
+    doc.font("Times-Bold").fontSize(10.5).fillColor(INK).text(`${i + 1}. ${label}`, X + 8, y, { width: labelW });
     const after = doc.y;
-    doc.font("Times-Roman").fontSize(11).text(String(value), X + 8 + labelW, y, { width: W - labelW - 8, lineGap: 2 });
-    doc.y = Math.max(doc.y, after) + 5;
+    doc.font("Times-Roman").fontSize(10.5).text(String(value), X + 8 + labelW, y, { width: W - labelW - 8, lineGap: 1.5 });
+    doc.y = Math.max(doc.y, after) + 3;
   });
-  doc.moveDown(0.5);
+  doc.moveDown(0.35);
 }
 
 // The authorised signature, turned a little clockwise (its right end lowered)
@@ -144,185 +151,244 @@ function drawSignature(doc, x, y, w, h) {
 }
 
 function signature(doc, { acceptance = false, name, signed = false } = {}) {
-  if (doc.y > PAGE.h - BOTTOM - (acceptance ? 190 : 110)) doc.addPage();
-  doc.moveDown(0.6);
-  doc.font("Times-Roman").fontSize(11.5).fillColor(INK).text("Sincerely,", X);
+  const needed = acceptance ? 132 : 105;
+  const limit = acceptance ? PAGE.h - 136 : PAGE.h - BOTTOM;
+  if (doc.y > limit - needed) doc.addPage();
+  doc.moveDown(acceptance ? 0.3 : 0.6);
+  doc.font("Times-Roman").fontSize(11).fillColor(INK).text("Sincerely,", X);
   doc.text(`For ${COMPANY.name}`, X);
-  doc.moveDown(signed ? 3.1 : 2.6);
+  doc.moveDown(signed ? 3.1 : acceptance ? 1.9 : 2.6);
   const y = doc.y;
   if (signed) drawSignature(doc, X + 6, y - 42, 120, 56);
   doc.moveTo(X, y).lineTo(X + 170, y).lineWidth(0.6).strokeColor("#999999").stroke();
-  doc.font("Times-Bold").fontSize(11).text("Authorised Signatory", X, y + 5);
-  doc.font("Times-Roman").fontSize(10).fillColor(MUTED).text(`${COMPANY.name} ${COMPANY.unit}`, X);
+  doc.font("Times-Bold").fontSize(10.5).text("Authorised Signatory", X, y + 4);
+  doc.font("Times-Roman").fontSize(9.5).fillColor(MUTED).text(`${COMPANY.name} ${COMPANY.unit}`, X);
   if (acceptance) {
-    doc.moveDown(1.6);
+    doc.moveDown(0.9);
     const ay = doc.y;
-    doc.rect(X, ay, W, 74).lineWidth(0.6).strokeColor("#bbbbbb").stroke();
-    doc.font("Times-Bold").fontSize(10.5).fillColor(INK).text("ACCEPTANCE", X + 12, ay + 9);
-    doc.font("Times-Roman").fontSize(10.5).text(`I, ${name}, accept the terms and conditions mentioned in this letter.`, X + 12, ay + 24, { width: W - 24 });
-    doc.text("Signature: ______________________", X + 12, ay + 52, { lineBreak: false });
-    doc.text("Date: ________________", X + W - 170, ay + 52, { lineBreak: false });
-    doc.y = ay + 84;
+    doc.rect(X, ay, W, 64).lineWidth(0.6).strokeColor("#bbbbbb").stroke();
+    doc.font("Times-Bold").fontSize(10).fillColor(INK).text("ACCEPTANCE", X + 12, ay + 8);
+    doc.font("Times-Roman").fontSize(10).text(`I, ${name}, accept the terms and conditions mentioned in this letter.`, X + 12, ay + 22, { width: W - 24 });
+    doc.text("Signature: ______________________", X + 12, ay + 44, { lineBreak: false });
+    doc.text("Date: ________________", X + W - 170, ay + 44, { lineBreak: false });
+    doc.y = ay + 70;
   }
 }
 
-// ── MNC Offer Letter helpers ──────────────────────────────────────────────
-const NAVY = "#0d2b55";
-const SLATE = "#1e293b";
-const SLATE_MUTED = "#64748b";
-const SURFACE = "#f8fafc";
-const BORDER = "#e2e8f0";
+// ── Offer Letter (sample-matched executive layout) ────────────────────────
+const OX = 48;
+const OW = PAGE.w - OX * 2;
+const O_INK = "#0f172a";
+const O_BODY = "#334155";
+const O_MUTED = "#64748b";
+const O_ACCENT = "#d97706";
+const O_SURFACE = "#f4f6f9";
 
-function mncPara(doc, text, { gap = 8, size = 10.5 } = {}) {
+function drawOfferHeader(doc) {
+  const bbm = LOGOS.bharatBizmart();
+  const ct = LOGOS.cybertricks();
+  if (bbm) doc.image(bbm, OX, 28, { fit: [195, 38], valign: "center" });
+  else doc.font("Helvetica-Bold").fontSize(21).fillColor(ACCENT).text("Bharat BizMart", OX, 36, { lineBreak: false });
+  if (ct) doc.image(ct, PAGE.w - OX - 135, 26, { fit: [135, 42], align: "right", valign: "center" });
+  doc.moveTo(OX, 80).lineTo(PAGE.w - OX, 80).lineWidth(1.0).strokeColor("#475569").stroke();
+}
+
+function drawOfferFooter(doc) {
+  const bottom = doc.page.margins.bottom;
+  doc.page.margins.bottom = 0;
+  const lineY = PAGE.h - 66;
+  doc.moveTo(OX, lineY).lineTo(PAGE.w - OX, lineY).lineWidth(0.6).strokeColor("#cbd5e1").stroke();
+
+  const brands = LOGOS.brands();
+  if (brands.length) {
+    const gap = 12;
+    let x = OX;
+    brands.forEach((file) => {
+      const img = doc.openImage(file);
+      const h = /gen-next-films/.test(file) ? 23 : 18;
+      const w = (img.width / img.height) * h;
+      doc.image(file, x, lineY + 10 + (22 - h) / 2, { width: w, height: h });
+      x += w + gap;
+    });
+  }
+
+  const right = { width: OW, align: "right", lineBreak: false };
+  const ty = lineY + 8;
+  doc.font("Helvetica-Bold").fontSize(8.5).fillColor(O_INK).text(`${COMPANY.legalName.replace(/\.$/, "")}. | Bharat BizMart`, OX, ty, right);
+  doc.font("Helvetica").fontSize(7.8).fillColor(O_MUTED);
+  COMPANY.addressLines.forEach((line, i) => doc.text(line, OX, ty + 11 + i * 10, right));
+  doc.text(`${COMPANY.website} | ${COMPANY.email} | ${COMPANY.phone}`, OX, ty + 11 + COMPANY.addressLines.length * 10, right);
+  doc.page.margins.bottom = bottom;
+}
+
+function offerPara(doc, text, { gap = 8, size = 9.4 } = {}) {
   const parts = String(text).split(/(\*\*[^*]+\*\*)/).filter(Boolean);
-  doc.fontSize(size).fillColor(SLATE);
+  doc.fontSize(size).fillColor(O_BODY);
   parts.forEach((part, i) => {
     const bold = part.startsWith("**");
     const textPart = bold ? part.slice(2, -2) : part;
     const continued = i < parts.length - 1;
     doc.font(bold ? "Helvetica-Bold" : "Helvetica");
-    if (i === 0) doc.text(textPart, X, doc.y, { width: W, align: "justify", continued, lineGap: 3 });
+    if (i === 0) doc.text(textPart, OX, doc.y, { width: OW, align: "left", continued, lineGap: 2.3 });
     else doc.text(textPart, { continued });
   });
   doc.moveDown(gap / 12);
 }
 
-function mncSectionTable(doc, heading, rows) {
-  const cleanRows = rows.filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
-  if (!cleanRows.length) return;
-
-  const labelW = 165;
-  const valW = W - labelW;
-  const rowPadY = 7;
-
-  // Ensure header + at least first row fit on current page
-  if (doc.y > PAGE.h - BOTTOM - 70) doc.addPage();
-
-  // Section Header Bar
+function offerSectionHeading(doc, title) {
+  if (doc.y > PAGE.h - 135) doc.addPage();
   const hy = doc.y;
-  doc.rect(X, hy, W, 22).fill(NAVY);
-  doc.rect(X, hy, 3.5, 22).fill(ACCENT);
-  doc.font("Helvetica-Bold").fontSize(9).fillColor("#ffffff")
-    .text(heading.toUpperCase(), X + 12, hy + 6.5, { width: W - 20, characterSpacing: 0.8 });
-  doc.y = hy + 22;
-
-  cleanRows.forEach(([label, value], idx) => {
-    doc.font("Helvetica").fontSize(10);
-    const valH = doc.heightOfString(String(value), { width: valW - 20, lineGap: 2 });
-    const lblH = doc.heightOfString(String(label), { width: labelW - 20 });
-    const rowH = Math.max(valH, lblH) + rowPadY * 2;
-
-    if (doc.y + rowH > PAGE.h - BOTTOM - 10) {
-      doc.addPage();
-      const nhy = doc.y;
-      doc.rect(X, nhy, W, 22).fill(NAVY);
-      doc.rect(X, nhy, 3.5, 22).fill(ACCENT);
-      doc.font("Helvetica-Bold").fontSize(9).fillColor("#ffffff")
-        .text(`${heading.toUpperCase()} (CONT.)`, X + 12, nhy + 6.5, { width: W - 20, characterSpacing: 0.8 });
-      doc.y = nhy + 22;
-    }
-
-    const ry = doc.y;
-    if (idx % 2 === 1) {
-      doc.rect(X, ry, W, rowH).fill(SURFACE);
-    }
-    doc.rect(X, ry, W, rowH).lineWidth(0.5).strokeColor(BORDER).stroke();
-    doc.moveTo(X + labelW, ry).lineTo(X + labelW, ry + rowH).lineWidth(0.5).strokeColor(BORDER).stroke();
-
-    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(NAVY)
-      .text(String(label), X + 10, ry + rowPadY, { width: labelW - 20 });
-    doc.font("Helvetica").fontSize(10).fillColor(SLATE)
-      .text(String(value), X + labelW + 10, ry + rowPadY, { width: valW - 20, lineGap: 2 });
-
-    doc.y = ry + rowH;
-  });
-
-  doc.moveDown(0.75);
+  doc.rect(OX, hy + 1, 3, 12).fill(O_ACCENT);
+  doc.font("Helvetica-Bold").fontSize(9.8).fillColor(O_INK)
+    .text(title, OX + 10, hy + 1.5, { width: OW - 12, characterSpacing: 0.4 });
+  doc.y = hy + 19;
 }
 
-// ── letter bodies ──
-
-function offerLetter(doc, d) {
+function offerLetter(doc, d, letter) {
   const fullName = `${d.salutation ? `${d.salutation} ` : ""}${d.name || ""}`.trim();
+  const monthly = Number(d.monthlySalary) || 0;
 
-  // Subject Bar
-  const subY = doc.y;
-  const subText = `Subject: Offer of Employment – ${d.designation || "Appointment"}`;
-  doc.font("Helvetica-Bold").fontSize(10.5);
-  const subH = doc.heightOfString(subText, { width: W - 24 }) + 14;
-  doc.rect(X, subY, W, subH).fill(SURFACE);
-  doc.rect(X, subY, 3.5, subH).fill(ACCENT);
-  doc.fillColor(NAVY).text(subText, X + 12, subY + 7, { width: W - 24 });
-  doc.y = subY + subH + 12;
+  // Ref no. & date row
+  doc.font("Helvetica").fontSize(9).fillColor(O_MUTED);
+  doc.text(`REF. NO.: ${letter?.refNo || "PREVIEW"}`, OX, 92, { lineBreak: false });
+  doc.text(plainDate(letter?.issueDate || new Date()), OX, 92, { width: OW, align: "right", lineBreak: false });
 
-  mncPara(doc, `Dear **${d.name}**,`, { gap: 7 });
-  mncPara(
+  // Left-aligned title block
+  doc.font("Helvetica-Bold").fontSize(8).fillColor(O_ACCENT)
+    .text("PRIVATE & CONFIDENTIAL", OX, 114, { width: OW, characterSpacing: 0.6 });
+  doc.font("Helvetica-Bold").fontSize(22).fillColor(O_INK)
+    .text("Offer of Employment", OX, 127, { width: OW });
+  const roleLine = [d.designation, d.department].filter(Boolean).join("  |  ");
+  if (roleLine) {
+    doc.font("Helvetica-Bold").fontSize(10.5).fillColor("#1e293b")
+      .text(roleLine, OX, 155, { width: OW });
+  }
+
+  // Candidate block (left) + HR contact (right)
+  const candY = roleLine ? 180 : 162;
+  doc.font("Helvetica-Bold").fontSize(10.5).fillColor(O_INK).text(fullName, OX, candY);
+  const infoY = candY + 15;
+  doc.font("Helvetica").fontSize(9).fillColor(O_MUTED);
+  if (d.email) doc.text(d.email, OX, infoY, { lineBreak: false });
+  doc.text("HR: hr@bharatbizmart.com", OX, infoY, { width: OW, align: "right", lineBreak: false });
+  doc.y = infoY + 14;
+  if (d.address) {
+    doc.font("Helvetica").fontSize(8.8).fillColor(O_MUTED).text(d.address, OX, doc.y, { width: OW * 0.68 });
+    doc.moveDown(0.35);
+  }
+
+  // Greeting & opening paragraph
+  doc.moveDown(0.35);
+  doc.font("Helvetica-Bold").fontSize(10).fillColor(O_INK).text(`Dear ${d.name || ""},`, OX, doc.y);
+  doc.moveDown(0.35);
+  offerPara(
     doc,
-    `Further to our recent discussions, we are delighted to extend this formal offer of employment to you for the position of **${d.designation}**${d.department ? ` in the **${d.department}** department` : ""} at **${COMPANY.name}** (a unit of ${COMPANY.legalName}). We believe your skills, experience, and professional approach will make a significant contribution to our organisation.`
+    `Further to our recent discussions, we are pleased to offer you the position of **${d.designation || ""}**${d.department ? ` in the ${d.department} department` : ""} at **Bharat BizMart**, a unit of ${COMPANY.legalName} We look forward to the contribution your experience and expertise will bring to our organisation.`,
+    { gap: 9, size: 9.5 }
   );
 
-  const monthly = Number(d.monthlySalary) || 0;
-  mncSectionTable(doc, "Employment Summary", [
-    ["Candidate Name", fullName],
+  // 01 EMPLOYMENT DETAILS (borderless zebra-striped table)
+  offerSectionHeading(doc, "01 EMPLOYMENT DETAILS");
+  const detailRows = [
     ["Designation", d.designation],
     ["Department", d.department],
-    ["Date of Joining", longDate(d.joiningDate)],
-    ["Work Location", d.workLocation],
-    ["Reporting To", d.reportingTo],
-    ["Working Hours", d.workingHours],
-    ["Probation Period", d.probationMonths ? `${d.probationMonths} month${Number(d.probationMonths) === 1 ? "" : "s"} from the date of joining` : ""],
-    ["Notice Period", d.noticePeriod],
-  ]);
+    ["Date of joining", plainDate(d.joiningDate)],
+    ["Work location", d.workLocation],
+    ["Reporting to", d.reportingTo],
+    ["Working hours", d.workingHours],
+    ["Probation period", d.probationMonths ? `${d.probationMonths} month${Number(d.probationMonths) === 1 ? "" : "s"} from the date of joining` : ""],
+    ["Notice period", d.noticePeriod],
+  ].filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
 
+  const labelW = 155;
+  const valW = OW - labelW;
+  detailRows.forEach(([label, value], idx) => {
+    doc.font("Helvetica").fontSize(9.6);
+    const valH = doc.heightOfString(String(value), { width: valW - 16, lineGap: 2 });
+    const rowH = Math.max(valH, 12) + 9.5;
+    const ry = doc.y;
+    if (idx % 2 === 0) {
+      doc.rect(OX, ry, OW, rowH).fill(O_SURFACE);
+    }
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(O_INK)
+      .text(label, OX + 10, ry + 4.8, { width: labelW - 16 });
+    doc.font("Helvetica").fontSize(9.5).fillColor(O_BODY)
+      .text(String(value), OX + labelW, ry + 4.8, { width: valW - 16 });
+    doc.y = ry + rowH;
+  });
+  doc.moveDown(0.7);
+
+  // 02 COMPENSATION & BENEFITS (two side-by-side summary cards)
   if (monthly > 0) {
-    mncSectionTable(doc, "Compensation & Benefits", [
-      ["Monthly Gross Salary", `INR ${inr(monthly)} per month`],
-      ["Annual Cost to Company (CTC)", `INR ${inr(monthly * 12)} per annum`],
-      ["Payroll Cycle", "Payable monthly in arrears, subject to applicable statutory deductions"],
-    ]);
+    offerSectionHeading(doc, "02 COMPENSATION & BENEFITS");
+    const cy = doc.y;
+    const cardGap = 14;
+    const cardW = (OW - cardGap) / 2;
+    const cardH = 48;
+
+    // Left card: Monthly Gross Salary
+    doc.rect(OX, cy, cardW, cardH).fill(O_SURFACE);
+    doc.font("Helvetica-Bold").fontSize(7.5).fillColor(O_MUTED)
+      .text("MONTHLY GROSS SALARY", OX + 16, cy + 9, { width: cardW - 32, characterSpacing: 0.4 });
+    doc.font("Helvetica-Bold").fontSize(15).fillColor(O_INK)
+      .text(`INR ${inr(monthly)}`, OX + 16, cy + 23, { width: cardW - 32 });
+
+    // Right card: Annual CTC
+    const rx = OX + cardW + cardGap;
+    doc.rect(rx, cy, cardW, cardH).fill(O_SURFACE);
+    doc.font("Helvetica-Bold").fontSize(7.5).fillColor(O_MUTED)
+      .text("ANNUAL COST TO COMPANY (CTC)", rx + 16, cy + 9, { width: cardW - 32, characterSpacing: 0.4 });
+    doc.font("Helvetica-Bold").fontSize(15).fillColor(O_INK)
+      .text(`INR ${inr(monthly * 12)}`, rx + 16, cy + 23, { width: cardW - 32 });
+
+    doc.y = cy + cardH + 8;
+    offerPara(doc, "**Payroll:** Payable monthly in arrears, subject to applicable statutory deductions.", { gap: 8, size: 9.1 });
   }
 
-  mncPara(
+  // 03 TERMS & ACCEPTANCE
+  offerSectionHeading(doc, "03 TERMS & ACCEPTANCE");
+  offerPara(
     doc,
-    "This offer is contingent upon satisfactory verification of your educational, identity, and prior employment credentials, as well as your adherence to the company's code of conduct, confidentiality obligations, and internal policies as amended from time to time. Upon successful completion of your probation period, your employment shall be confirmed in writing."
+    "This offer is subject to satisfactory verification of your educational, identity and previous employment credentials, and compliance with the company's code of conduct, confidentiality obligations and internal policies, as amended from time to time. Upon successful completion of probation, your employment will be confirmed in writing.",
+    { gap: 6, size: 9.1 }
   );
-
   if (d.notes) {
-    mncPara(doc, d.notes);
+    offerPara(doc, d.notes, { gap: 6, size: 9.1 });
   }
-
-  mncPara(
+  offerPara(
     doc,
-    `Kindly signify your acceptance of this offer by signing and returning a duplicate copy of this letter${d.acceptBy ? ` on or before **${longDate(d.acceptBy)}**` : ""}. We look forward to welcoming you aboard and wish you a rewarding career with **${COMPANY.name}**.`,
-    { gap: 10 }
+    `Please confirm your acceptance by signing and returning a duplicate copy of this letter${d.acceptBy ? ` on or before **${plainDate(d.acceptBy)}**` : ""}. We look forward to welcoming you to Bharat BizMart and wish you a rewarding career with us.`,
+    { gap: 7, size: 9.1 }
   );
 
-  // Signatory (with the authorised signature) + Acceptance Box
-  if (doc.y > PAGE.h - BOTTOM - 205) doc.addPage();
-  doc.moveDown(0.4);
+  // Unified dual Signatory & Candidate Acceptance panel — anchored cleanly above the footer
+  const boxH = 78;
+  const footerTop = PAGE.h - 66;
+  if (doc.y + boxH + 4 > footerTop - 4) doc.addPage();
+  const boxY = Math.max(doc.y + 6, footerTop - 16 - boxH);
+  const colW = OW / 2;
+  const leftX = OX + 14;
+  const rightX = OX + colW + 14;
+  const sigLineY = boxY + 50;
 
-  const sigY = doc.y;
-  doc.font("Helvetica").fontSize(10).fillColor(SLATE).text("Yours sincerely,", X, sigY);
-  doc.font("Helvetica-Bold").fontSize(10.5).fillColor(NAVY).text(`For ${COMPANY.name}`, X, sigY + 14);
-  const lineY = sigY + 74;
-  // Sits just above the line, its tail crossing it slightly — like a real signature.
-  drawSignature(doc, X + 6, sigY + 34, 120, 54);
-  doc.moveTo(X, lineY).lineTo(X + 180, lineY).lineWidth(0.7).strokeColor("#94a3b8").stroke();
-  doc.font("Helvetica-Bold").fontSize(10).fillColor(SLATE).text("Authorised Signatory", X, lineY + 5);
-  doc.font("Helvetica").fontSize(9).fillColor(SLATE_MUTED).text(`${COMPANY.legalName}`, X, lineY + 18);
+  doc.rect(OX, boxY, OW, boxH).fill(O_SURFACE);
 
-  doc.y = lineY + 40;
-  const ay = doc.y;
-  doc.rect(X, ay, W, 76).fill(SURFACE);
-  doc.rect(X, ay, W, 76).lineWidth(0.6).strokeColor("#cbd5e1").stroke();
-  doc.rect(X, ay, 3.5, 76).fill(NAVY);
-  doc.font("Helvetica-Bold").fontSize(9.5).fillColor(NAVY).text("CANDIDATE ACCEPTANCE & DECLARATION", X + 14, ay + 10, { characterSpacing: 0.5 });
-  doc.font("Helvetica").fontSize(9.5).fillColor(SLATE)
-    .text(`I, ${fullName}, hereby accept the offer of employment on the terms and conditions stated above.`, X + 14, ay + 25, { width: W - 28 });
-  doc.font("Helvetica").fontSize(9.5).fillColor(SLATE)
-    .text("Signature: __________________________", X + 14, ay + 53, { lineBreak: false });
-  doc.text("Date: ___________________", X + W - 165, ay + 53, { lineBreak: false });
-  doc.y = ay + 84;
+  // Left column: FOR BHARAT BIZMART
+  doc.font("Helvetica-Bold").fontSize(8.5).fillColor(O_INK).text("FOR BHARAT BIZMART", leftX, boxY + 11);
+  drawSignature(doc, leftX + 4, boxY + 20, 105, 42);
+  doc.moveTo(leftX, sigLineY).lineTo(leftX + colW - 34, sigLineY).lineWidth(0.6).strokeColor("#94a3b8").stroke();
+  doc.font("Helvetica-Bold").fontSize(8.5).fillColor(O_INK).text("Authorised Signatory", leftX, sigLineY + 5);
+  doc.font("Helvetica").fontSize(8).fillColor(O_MUTED).text(COMPANY.legalName, leftX, sigLineY + 16);
+
+  // Right column: CANDIDATE ACCEPTANCE
+  doc.font("Helvetica-Bold").fontSize(8.5).fillColor(O_INK).text("CANDIDATE ACCEPTANCE", rightX, boxY + 11);
+  doc.font("Helvetica").fontSize(8.5).fillColor(O_BODY)
+    .text(`I, ${fullName}, accept the terms stated above.`, rightX, boxY + 24, { width: colW - 28 });
+  doc.moveTo(rightX, sigLineY).lineTo(OX + OW - 14, sigLineY).lineWidth(0.6).strokeColor("#94a3b8").stroke();
+  doc.font("Helvetica").fontSize(8).fillColor(O_MUTED).text("Signature", rightX, sigLineY + 5, { lineBreak: false });
+  doc.text("Date: ______________", OX + OW - 108, sigLineY + 5, { lineBreak: false });
+
+  doc.y = boxY + boxH;
 }
 
 function relievingLetter(doc, d, p) {
@@ -341,9 +407,9 @@ function relievingLetter(doc, d, p) {
 }
 
 function internshipOffer(doc, d) {
-  para(doc, `Dear **${d.name}**,`);
-  para(doc, `We are pleased to offer you an internship with **${COMPANY.name}** (a unit of ${COMPANY.legalName}) as **${d.designation}**${d.department ? ` in the **${d.department}** department` : ""}. This internship will give you hands-on experience and the opportunity to work closely with our team.`);
-  para(doc, "The details of your internship are as follows:", { gap: 6 });
+  para(doc, `Dear **${d.name}**,`, { gap: 7, size: 11 });
+  para(doc, `We are pleased to offer you an internship with **${COMPANY.name}** (a unit of ${COMPANY.legalName}) as **${d.designation}**${d.department ? ` in the **${d.department}** department` : ""}. This internship will give you hands-on experience and the opportunity to work closely with our team.`, { gap: 7, size: 11 });
+  para(doc, "The details of your internship are as follows:", { gap: 5, size: 11 });
   const stipend = Number(d.stipend) || 0;
   terms(doc, [
     ["Internship Period", `${longDate(d.startDate)} to ${longDate(d.endDate)}`],
@@ -356,12 +422,12 @@ function internshipOffer(doc, d) {
   ]);
   const duties = String(d.responsibilities || "").split("\n").map((s) => s.trim()).filter(Boolean);
   if (duties.length) {
-    para(doc, "During the internship, you will work on:", { gap: 6 });
+    para(doc, "During the internship, you will work on:", { gap: 5, size: 11 });
     bullets(doc, duties);
   }
-  para(doc, `On successful completion of the internship, you will receive an internship certificate. You are expected to follow the company's policies and maintain the confidentiality of all company information during and after the internship.`);
-  if (d.notes) para(doc, d.notes);
-  para(doc, `Please sign and return a copy of this letter as a token of your acceptance${d.acceptBy ? ` on or before **${longDate(d.acceptBy)}**` : ""}. We look forward to working with you.`);
+  para(doc, `On successful completion of the internship, you will receive an internship certificate. You are expected to follow the company's policies and maintain the confidentiality of all company information during and after the internship.`, { gap: 7, size: 11 });
+  if (d.notes) para(doc, d.notes, { gap: 7, size: 11 });
+  para(doc, `Please sign and return a copy of this letter as a token of your acceptance${d.acceptBy ? ` on or before **${longDate(d.acceptBy)}**` : ""}. We look forward to working with you.`, { gap: 6, size: 11 });
   signature(doc, { acceptance: true, name: d.name });
 }
 
@@ -393,9 +459,12 @@ function generateLetterPdf(letter) {
       const meta = LETTER_TYPES[letter.type];
       if (!meta) throw new Error("Unknown letter type");
       const d = letter.data || {};
+      const isOffer = letter.type === "offer";
       const doc = new PDFDocument({
         size: "A4",
-        margins: { top: TOP, bottom: BOTTOM, left: X, right: X },
+        margins: isOffer
+          ? { top: 94, bottom: 78, left: OX, right: OX }
+          : { top: TOP, bottom: BOTTOM, left: X, right: X },
         info: { Title: `${meta.title} - ${d.name || ""}`, Author: COMPANY.name },
         // Header/footer go on every page at the end: drawing them from a
         // "pageAdded" handler while a paragraph is mid-flow mixed the footer
@@ -407,49 +476,45 @@ function generateLetterPdf(letter) {
       doc.on("end", () => resolve(Buffer.concat(buffers)));
       doc.on("error", reject);
 
-      doc.on("pageAdded", () => { doc.x = X; doc.y = TOP; });
-      doc.x = X; doc.y = TOP;
+      doc.on("pageAdded", () => {
+        doc.x = isOffer ? OX : X;
+        doc.y = isOffer ? 94 : TOP;
+      });
+      doc.x = isOffer ? OX : X;
+      doc.y = isOffer ? 94 : TOP;
 
-      // Ref no. and date
-      doc.font("Helvetica").fontSize(9.5).fillColor(MUTED);
-      doc.text(`Ref. No.: ${letter.refNo || "DRAFT"}`, X, 124, { lineBreak: false });
-      doc.text(`Date: ${longDate(letter.issueDate || new Date())}`, X, 124, { width: W, align: "right", lineBreak: false });
-
-      // Title
-      if (letter.type === "offer") {
-        doc.font("Helvetica-Bold").fontSize(8).fillColor(ACCENT)
-          .text("PRIVATE & CONFIDENTIAL", X, TOP - 4, { width: W, align: "center", characterSpacing: 1.4 });
-        doc.font("Helvetica-Bold").fontSize(17.5).fillColor(NAVY)
-          .text("OFFER OF EMPLOYMENT", X, TOP + 9, { width: W, align: "center", characterSpacing: 0.6 });
-        doc.moveTo(PAGE.w / 2 - 55, TOP + 31).lineTo(PAGE.w / 2 + 55, TOP + 31).lineWidth(1.5).strokeColor(ACCENT).stroke();
-        doc.y = TOP + 42;
+      if (isOffer) {
+        offerLetter(doc, d, letter);
       } else {
+        // Ref no. and date
+        doc.font("Helvetica").fontSize(9.5).fillColor(MUTED);
+        doc.text(`Ref. No.: ${letter.refNo || "DRAFT"}`, X, 124, { lineBreak: false });
+        doc.text(`Date: ${longDate(letter.issueDate || new Date())}`, X, 124, { width: W, align: "right", lineBreak: false });
+
         doc.font("Times-Bold").fontSize(21).fillColor(INK).text(meta.title, X, TOP + 8, { width: W, align: "center", underline: true });
-        doc.moveDown(1.3);
-      }
+        doc.moveDown(letter.type === "internship_offer" ? 0.8 : 1.3);
 
-      // Addressee (offer letters)
-      if (letter.type === "offer") {
-        doc.font("Helvetica-Bold").fontSize(10.5).fillColor(NAVY).text(`${d.salutation ? `${d.salutation} ` : ""}${d.name}`, X);
-        doc.font("Helvetica").fontSize(9.5).fillColor(SLATE_MUTED);
-        if (d.address) doc.text(d.address, X, undefined, { width: W / 2 });
-        if (d.email) doc.text(d.email, X);
-        doc.moveDown(0.7);
-      } else if (letter.type === "internship_offer") {
-        doc.font("Times-Bold").fontSize(11.5).fillColor(INK).text(`${d.salutation ? `${d.salutation} ` : ""}${d.name}`, X);
-        doc.font("Times-Roman");
-        if (d.address) doc.text(d.address, X, undefined, { width: W / 2 });
-        if (d.email) doc.text(d.email, X);
-        doc.moveDown(0.9);
-      }
+        if (letter.type === "internship_offer") {
+          doc.font("Times-Bold").fontSize(11).fillColor(INK).text(`${d.salutation ? `${d.salutation} ` : ""}${d.name}`, X);
+          doc.font("Times-Roman").fontSize(10.5);
+          if (d.address) doc.text(d.address, X, undefined, { width: W / 2 });
+          if (d.email) doc.text(d.email, X);
+          doc.moveDown(0.55);
+        }
 
-      BODIES[letter.type](doc, d, pronouns(d.salutation));
+        BODIES[letter.type](doc, d, pronouns(d.salutation));
+      }
 
       const { start, count } = doc.bufferedPageRange();
       for (let i = start; i < start + count; i++) {
         doc.switchToPage(i);
-        drawHeader(doc);
-        drawFooter(doc);
+        if (isOffer) {
+          drawOfferHeader(doc);
+          drawOfferFooter(doc);
+        } else {
+          drawHeader(doc);
+          drawFooter(doc);
+        }
       }
       doc.end();
     } catch (error) {
