@@ -13,9 +13,9 @@ import { NAVY, ORANGE, STAFF_EXCLUDED, LETTERS, dateOnly, btn, th, td, openPdf }
 
 const DEFAULTS = {
   probationMonths: "6",
-  workingHours: "10:00 AM to 6:30 PM, Monday to Saturday",
+  workingHours: "10:00 AM to 7:00 PM, Monday to Saturday",
   workLocation: "Pitampura, Delhi",
-  noticePeriod: "15 days during probation, 30 days after confirmation",
+  noticePeriod: "30 days",
 };
 
 function formFor(type, employee) {

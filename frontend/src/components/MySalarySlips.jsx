@@ -110,7 +110,7 @@ export default function MySalarySlips() {
       ) : (
         <div style={{ display: "grid", gap: 14 }}>
           {slips.map((slip) => {
-            const allowances = (Number(slip.homeAllowance) || 0) + (Number(slip.travelAllowance) || 0) + (Number(slip.otherAllowance) || 0);
+            const allowances = (Number(slip.homeAllowance) || 0) + (Number(slip.travelAllowance) || 0) + (Number(slip.medicalAllowance) || 0) + (Number(slip.otherAllowance) || 0);
             const deductions = (Number(slip.pf) || 0) + (Number(slip.deductions) || 0) + (Number(slip.leaveDeduction) || 0);
             return (
               <div key={slip._id} data-slip-card style={{ background: "#fff", border: `1px solid ${LINE}`, borderRadius: 16, padding: 20, boxShadow: "0 1px 2px rgba(15,23,42,.04)" }}>
@@ -138,8 +138,9 @@ export default function MySalarySlips() {
                   <Figure label="In Hand" value={inr(slip.inHand)} color={NAVY} />
                 </div>
                 <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginTop: 12, fontSize: 12.5, color: MUTED }}>
-                  <span>Home <strong style={{ color: INK }}>{inr(slip.homeAllowance)}</strong></span>
-                  <span>Travel <strong style={{ color: INK }}>{inr(slip.travelAllowance)}</strong></span>
+                  <span>HRA <strong style={{ color: INK }}>{inr(slip.homeAllowance)}</strong></span>
+                  <span>Conveyance <strong style={{ color: INK }}>{inr(slip.travelAllowance)}</strong></span>
+                  <span>Medical <strong style={{ color: INK }}>{inr(slip.medicalAllowance || 0)}</strong></span>
                   <span>Other <strong style={{ color: INK }}>{inr(slip.otherAllowance)}</strong></span>
                   <span>PF <strong style={{ color: INK }}>{inr(slip.pf)}</strong></span>
                   <span>Leaves <strong style={{ color: INK }}>{Number(slip.leaves) || 0}</strong></span>

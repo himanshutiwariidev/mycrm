@@ -119,9 +119,11 @@ export default function useAdminDashboard() {
   };
   const [salaryForm, setSalaryForm] = useState({
     salaryMonth: new Date().toISOString().slice(0, 7),
+    monthlySalary: "",
     basicSalary: "",
     homeAllowance: "",
     travelAllowance: "",
+    medicalAllowance: "",
     otherAllowance: "",
     leaves: "",
     pf: "",
@@ -643,6 +645,7 @@ export default function useAdminDashboard() {
     const basicSalary = Number(salaryForm.basicSalary) || 0;
     const homeAllowance = Number(salaryForm.homeAllowance) || 0;
     const travelAllowance = Number(salaryForm.travelAllowance) || 0;
+    const medicalAllowance = Number(salaryForm.medicalAllowance) || 0;
     const otherAllowance = Number(salaryForm.otherAllowance) || 0;
     const leavesInput = Math.max(0, Number(salaryForm.leaves) || 0);
     const pf = Number(salaryForm.pf) || 0;
@@ -651,24 +654,46 @@ export default function useAdminDashboard() {
     const match = /^(\d{4})-(\d{2})$/.exec(String(salaryMonth || "").trim());
     const daysInMonth = match ? new Date(Number(match[1]), Number(match[2]), 0).getDate() : 30;
     const leaves = Math.min(leavesInput, daysInMonth);
-    const leaveDeduction = Number(((basicSalary / Math.max(daysInMonth, 1)) * leaves).toFixed(2));
-    const totalAllowances = homeAllowance + travelAllowance + otherAllowance;
+    const totalAllowances = homeAllowance + travelAllowance + medicalAllowance + otherAllowance;
+    const grossSalary = basicSalary + totalAllowances;
+    const leaveDeduction = Number(((grossSalary / Math.max(daysInMonth, 1)) * leaves).toFixed(2));
     const totalDeductions = pf + deductions + leaveDeduction;
-    const inHand = Math.max(0, Number((basicSalary + totalAllowances - totalDeductions).toFixed(2)));
+    const inHand = Math.max(0, Number((grossSalary - totalDeductions).toFixed(2)));
 
     return { daysInMonth, leaves, leaveDeduction, totalAllowances, totalDeductions, inHand };
   }, [salaryForm]);
 
-  // `month` (YYYY-MM) is the month picked in Payroll; the basic salary starts
-  // from the employee's salary on their profile (editable).
+  // Split monthly salary: Basic 40%, HRA 50% of Basic (20%), Conveyance 10%,
+  // Medical 8%, and remaining 22% as Other Allowance.
+  const splitMonthlySalary = (monthlyValue) => {
+    const m = Number(monthlyValue);
+    if (!Number.isFinite(m) || m <= 0) {
+      return { basicSalary: "", homeAllowance: "", travelAllowance: "", medicalAllowance: "", otherAllowance: "" };
+    }
+    const r2 = (n) => Math.round(n * 100) / 100;
+    const basic = r2(m * 0.4);
+    const hra = r2(basic * 0.5);
+    const conveyance = r2(m * 0.1);
+    const medical = r2(m * 0.08);
+    const other = Math.max(0, r2(m - basic - hra - conveyance - medical));
+    return {
+      basicSalary: String(basic),
+      homeAllowance: String(hra),
+      travelAllowance: String(conveyance),
+      medicalAllowance: String(medical),
+      otherAllowance: String(other),
+    };
+  };
+
+  // `month` (YYYY-MM) is the month picked in Payroll; components auto-split
+  // from the employee's monthly salary on their profile (all editable).
   const openPaySalary = (user, month) => {
     setPayUser(user);
+    const monthly = user?.salary ? String(user.salary) : "";
     setSalaryForm({
       salaryMonth: month || new Date().toISOString().slice(0, 7),
-      basicSalary: user?.salary ? String(user.salary) : "",
-      homeAllowance: "",
-      travelAllowance: "",
-      otherAllowance: "",
+      monthlySalary: monthly,
+      ...splitMonthlySalary(monthly),
       leaves: "",
       pf: "",
       deductions: "",

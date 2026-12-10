@@ -132,10 +132,26 @@ export default function DashboardModals({
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 18 }}>
               <FormField label="Salary Month"><div style={{ position: "relative" }}><FieldIcon icon={Calendar} /><input className="inp" style={baseInp} type="month" value={salaryForm.salaryMonth} onChange={e => setSalaryForm({ ...salaryForm, salaryMonth: e.target.value })} required /></div></FormField>
-              <FormField label="Basic Salary"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="50000" value={salaryForm.basicSalary} onChange={e => setSalaryForm({ ...salaryForm, basicSalary: e.target.value })} required /></div></FormField>
-              <FormField label="Home Allowance"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="5000" value={salaryForm.homeAllowance} onChange={e => setSalaryForm({ ...salaryForm, homeAllowance: e.target.value })} /></div></FormField>
-              <FormField label="Travel Allowance"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="3000" value={salaryForm.travelAllowance} onChange={e => setSalaryForm({ ...salaryForm, travelAllowance: e.target.value })} /></div></FormField>
-              <FormField label="Other Allowance"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="2000" value={salaryForm.otherAllowance} onChange={e => setSalaryForm({ ...salaryForm, otherAllowance: e.target.value })} /></div></FormField>
+              <FormField label="Monthly Salary (Auto-Split)"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="50000" value={salaryForm.monthlySalary || ""} onChange={e => {
+                const val = e.target.value;
+                const m = Number(val);
+                if (!Number.isFinite(m) || m <= 0) {
+                  setSalaryForm({ ...salaryForm, monthlySalary: val, basicSalary: "", homeAllowance: "", travelAllowance: "", medicalAllowance: "", otherAllowance: "" });
+                  return;
+                }
+                const r2 = (n) => Math.round(n * 100) / 100;
+                const basic = r2(m * 0.4);
+                const hra = r2(basic * 0.5);
+                const conveyance = r2(m * 0.1);
+                const medical = r2(m * 0.08);
+                const other = Math.max(0, r2(m - basic - hra - conveyance - medical));
+                setSalaryForm({ ...salaryForm, monthlySalary: val, basicSalary: String(basic), homeAllowance: String(hra), travelAllowance: String(conveyance), medicalAllowance: String(medical), otherAllowance: String(other) });
+              }} /></div></FormField>
+              <FormField label="Basic Salary (40%)"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="20000" value={salaryForm.basicSalary} onChange={e => setSalaryForm({ ...salaryForm, basicSalary: e.target.value })} required /></div></FormField>
+              <FormField label="HRA (50% of Basic)"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="10000" value={salaryForm.homeAllowance} onChange={e => setSalaryForm({ ...salaryForm, homeAllowance: e.target.value })} /></div></FormField>
+              <FormField label="Conveyance (10%)"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="5000" value={salaryForm.travelAllowance} onChange={e => setSalaryForm({ ...salaryForm, travelAllowance: e.target.value })} /></div></FormField>
+              <FormField label="Medical (8%)"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="4000" value={salaryForm.medicalAllowance || ""} onChange={e => setSalaryForm({ ...salaryForm, medicalAllowance: e.target.value })} /></div></FormField>
+              <FormField label="Other Allowance (22%)"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="11000" value={salaryForm.otherAllowance} onChange={e => setSalaryForm({ ...salaryForm, otherAllowance: e.target.value })} /></div></FormField>
               <FormField label="Leaves"><div style={{ position: "relative" }}><FieldIcon icon={Calendar} /><input className="inp" style={baseInp} type="number" min="0" step="1" placeholder="0" value={salaryForm.leaves} onChange={e => setSalaryForm({ ...salaryForm, leaves: e.target.value })} /></div></FormField>
               <FormField label="PF"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="1800" value={salaryForm.pf} onChange={e => setSalaryForm({ ...salaryForm, pf: e.target.value })} /></div></FormField>
               <FormField label="Other Deductions"><div style={{ position: "relative" }}><FieldIcon icon={Briefcase} /><input className="inp" style={baseInp} type="number" min="0" step="0.01" placeholder="500" value={salaryForm.deductions} onChange={e => setSalaryForm({ ...salaryForm, deductions: e.target.value })} /></div></FormField>
@@ -157,7 +173,7 @@ export default function DashboardModals({
             </div>
 
             <div style={{ marginBottom: 18, padding: "12px 14px", borderRadius: 12, background: "#fff", border: `1px solid ${T.borderLight}`, fontSize: 12.5, color: T.textSecondary, lineHeight: 1.65 }}>
-              Final salary is auto-calculated using the selected month. Leave deduction = basic salary / {salaryPreview.daysInMonth} days × {salaryPreview.leaves} leave{salaryPreview.leaves !== 1 ? "s" : ""}.
+              Final salary is auto-calculated using the selected month. Leave deduction = gross salary / {salaryPreview.daysInMonth} days × {salaryPreview.leaves} leave{salaryPreview.leaves !== 1 ? "s" : ""}.
             </div>
 
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>

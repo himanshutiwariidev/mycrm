@@ -33,6 +33,11 @@ const salarySchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    medicalAllowance: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     otherAllowance: {
       type: Number,
       default: 0,

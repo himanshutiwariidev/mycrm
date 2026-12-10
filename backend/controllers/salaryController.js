@@ -40,6 +40,7 @@ const calculateSalaryBreakdown = ({
   basicSalary,
   homeAllowance,
   travelAllowance,
+  medicalAllowance = 0,
   otherAllowance,
   leaves,
   pf,
@@ -47,11 +48,12 @@ const calculateSalaryBreakdown = ({
 }) => {
   const daysInMonth = getDaysInSalaryMonth(salaryMonth);
   const normalizedLeaves = Math.max(0, Math.min(Number(leaves) || 0, daysInMonth));
-  const perDaySalary = daysInMonth ? basicSalary / daysInMonth : 0;
+  const totalAllowances = homeAllowance + travelAllowance + medicalAllowance + otherAllowance;
+  const grossMonthly = basicSalary + totalAllowances;
+  const perDaySalary = daysInMonth ? grossMonthly / daysInMonth : 0;
   const leaveDeduction = Number((perDaySalary * normalizedLeaves).toFixed(2));
-  const totalAllowances = homeAllowance + travelAllowance + otherAllowance;
   const totalDeductions = pf + deductions + leaveDeduction;
-  const inHand = Math.max(0, Number((basicSalary + totalAllowances - totalDeductions).toFixed(2)));
+  const inHand = Math.max(0, Number((grossMonthly - totalDeductions).toFixed(2)));
 
   return {
     daysInMonth,
@@ -66,7 +68,7 @@ const calculateSalaryBreakdown = ({
 const buildSlipNumber = () => `SLIP-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
 const buildSalarySlipHtml = ({ user, slip }) => {
-  const totalAllowances = slip.homeAllowance + slip.travelAllowance + slip.otherAllowance;
+  const totalAllowances = slip.homeAllowance + slip.travelAllowance + (slip.medicalAllowance || 0) + slip.otherAllowance;
   const totalDeductions = slip.pf + slip.deductions + (slip.leaveDeduction || 0);
 
   return `
@@ -99,8 +101,9 @@ const buildSalarySlipHtml = ({ user, slip }) => {
             </thead>
             <tbody>
               <tr><td style="padding: 13px 16px; border-top: 1px solid #e2e8f0;">Basic Salary</td><td style="padding: 13px 16px; text-align: right; border-top: 1px solid #e2e8f0;">${formatCurrency(slip.basicSalary)}</td></tr>
-              <tr><td style="padding: 13px 16px; border-top: 1px solid #e2e8f0;">Home Allowance</td><td style="padding: 13px 16px; text-align: right; border-top: 1px solid #e2e8f0;">${formatCurrency(slip.homeAllowance)}</td></tr>
-              <tr><td style="padding: 13px 16px; border-top: 1px solid #e2e8f0;">Travel Allowance</td><td style="padding: 13px 16px; text-align: right; border-top: 1px solid #e2e8f0;">${formatCurrency(slip.travelAllowance)}</td></tr>
+              <tr><td style="padding: 13px 16px; border-top: 1px solid #e2e8f0;">HRA</td><td style="padding: 13px 16px; text-align: right; border-top: 1px solid #e2e8f0;">${formatCurrency(slip.homeAllowance)}</td></tr>
+              <tr><td style="padding: 13px 16px; border-top: 1px solid #e2e8f0;">Conveyance Allowance</td><td style="padding: 13px 16px; text-align: right; border-top: 1px solid #e2e8f0;">${formatCurrency(slip.travelAllowance)}</td></tr>
+              <tr><td style="padding: 13px 16px; border-top: 1px solid #e2e8f0;">Medical Allowance</td><td style="padding: 13px 16px; text-align: right; border-top: 1px solid #e2e8f0;">${formatCurrency(slip.medicalAllowance || 0)}</td></tr>
               <tr><td style="padding: 13px 16px; border-top: 1px solid #e2e8f0;">Other Allowance</td><td style="padding: 13px 16px; text-align: right; border-top: 1px solid #e2e8f0;">${formatCurrency(slip.otherAllowance)}</td></tr>
               <tr><td style="padding: 13px 16px; border-top: 1px solid #e2e8f0;">Leaves</td><td style="padding: 13px 16px; text-align: right; border-top: 1px solid #e2e8f0;">${slip.leaves}</td></tr>
               <tr><td style="padding: 13px 16px; border-top: 1px solid #e2e8f0;">Leave Deduction</td><td style="padding: 13px 16px; text-align: right; border-top: 1px solid #e2e8f0;">${formatCurrency(slip.leaveDeduction || 0)}</td></tr>
@@ -190,7 +193,7 @@ const generateSalarySlipPdf = ({ user, slip }) =>
       const PAGE_W = 595;
       const X = 40;
       const W = PAGE_W - X * 2;
-      const totalEarnings = slip.basicSalary + slip.homeAllowance + slip.travelAllowance + slip.otherAllowance;
+      const totalEarnings = slip.basicSalary + slip.homeAllowance + slip.travelAllowance + (slip.medicalAllowance || 0) + slip.otherAllowance;
       const totalDeductions = slip.pf + slip.deductions + (slip.leaveDeduction || 0);
       const leaves = Number(slip.leaves) || 0;
       const monthLabel = salaryMonthLabel(slip.salaryMonth);
@@ -253,8 +256,9 @@ const generateSalarySlipPdf = ({ user, slip }) =>
       y += boxH + 16;
       const earnings = [
         ["Basic Salary", slip.basicSalary],
-        ["Home Allowance", slip.homeAllowance],
-        ["Travel Allowance", slip.travelAllowance],
+        ["HRA", slip.homeAllowance],
+        ["Conveyance Allowance", slip.travelAllowance],
+        ["Medical Allowance", slip.medicalAllowance || 0],
         ["Other Allowance", slip.otherAllowance],
       ];
       const deductionsList = [
@@ -368,6 +372,7 @@ exports.paySalary = async (req, res) => {
     const basicSalary = parseMoney(req.body.basicSalary);
     const homeAllowance = parseMoney(req.body.homeAllowance);
     const travelAllowance = parseMoney(req.body.travelAllowance);
+    const medicalAllowance = parseMoney(req.body.medicalAllowance);
     const otherAllowance = parseMoney(req.body.otherAllowance);
     const leaves = Math.max(0, Number(req.body.leaves) || 0);
     const pf = parseMoney(req.body.pf);
@@ -386,6 +391,7 @@ exports.paySalary = async (req, res) => {
       basicSalary,
       homeAllowance,
       travelAllowance,
+      medicalAllowance,
       otherAllowance,
       leaves,
       pf,
@@ -399,6 +405,7 @@ exports.paySalary = async (req, res) => {
       basicSalary,
       homeAllowance,
       travelAllowance,
+      medicalAllowance,
       otherAllowance,
       leaves: salaryBreakdown.normalizedLeaves,
       leaveDeduction: salaryBreakdown.leaveDeduction,
