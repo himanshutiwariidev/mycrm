@@ -2,11 +2,7 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const { normalizeRole } = require("../utils/roles");
 
-// Accepts tokens from two sources (highest-security first):
-//   1. HttpOnly cookie "access_token" — set by the server on login.
-//   2. Authorization: Bearer <token> header — backward-compatible with the
-//      existing React frontend that reads tokens from localStorage.
-// Both paths set req.user identically; no behaviour change for existing callers.
+
 const authMiddleware = async (req, res, next) => {
   try {
     // Prefer the httpOnly cookie when present

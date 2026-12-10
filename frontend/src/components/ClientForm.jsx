@@ -411,14 +411,14 @@ const ClientForm = ({ client, onSuccess, onCancel }) => {
             <span className="cf-section-titles"><span className="cf-section-title">Essentials</span></span>
           </div>
           <div className="cf-section-body">
-            <Field label="Client Name" required>
-              <input type="text" name="clientName" value={formData.clientName} onChange={handleChange} required placeholder="Full name" autoFocus={!isEdit} />
+            <Field label="Company Name">
+              <input type="text" name="companyName" value={formData.companyName} onChange={handleChange} placeholder="Registered business name" autoFocus={!isEdit} />
             </Field>
             <Field label="Phone" required>
               <input type="tel" name="phone" value={formData.phone} onChange={handleChange} required placeholder="Phone number" inputMode="tel" />
             </Field>
-            <Field label="Company Name">
-              <input type="text" name="companyName" value={formData.companyName} onChange={handleChange} placeholder="Registered business name" />
+            <Field label="Client Name" required>
+              <input type="text" name="clientName" value={formData.clientName} onChange={handleChange} required placeholder="Full name" />
             </Field>
             <Field label="Brand Name">
               <input type="text" name="brandName" value={formData.brandName} onChange={handleChange} placeholder="Brand the client sells under" maxLength={160} />
