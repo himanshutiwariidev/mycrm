@@ -46,6 +46,7 @@ const feedbackRoutes = require("./routes/feedbackRoutes");
 const mailSettingsRoutes = require("./routes/mailSettingsRoutes");
 const rechargeRoutes = require("./routes/rechargeRoutes");
 const subscriptionRoutes = require("./routes/subscriptionRoutes");
+const smoReportRoutes = require("./routes/smoReportRoutes");
 
 // ── Controllers used directly on Server-level routes ───────────────────────
 const { loginUser, logoutUser } = require("./controllers/userController");
@@ -157,7 +158,8 @@ app.use(["/uploads", "/api/uploads"], express.static(path.join(__dirname, "uploa
       filePath.includes(`${path.sep}visit-photos${path.sep}`) ||
       filePath.includes(`${path.sep}deliverable-proofs${path.sep}`) ||
       filePath.includes(`${path.sep}user-photos${path.sep}`) ||
-      filePath.includes(`${path.sep}user-docs${path.sep}`)
+      filePath.includes(`${path.sep}user-docs${path.sep}`) ||
+      filePath.includes(`${path.sep}smo-reports${path.sep}`)
     ) {
       res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
       res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
@@ -192,6 +194,7 @@ app.use("/api/feedback", feedbackRoutes);
 app.use("/api/mail-settings", mailSettingsRoutes);
 app.use("/api/recharges", rechargeRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
+app.use("/api/smo-reports", smoReportRoutes);
 
 // ── Shared login entry-point (rate-limited + validated) ──────────────────────
 // This route is also exposed at POST /api/users/login (inside userRoutes) for

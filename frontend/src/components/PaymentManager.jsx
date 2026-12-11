@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Trash2, Mail, Ban, Undo2, MoreHorizontal } from "lucide-react";
-import { addPayment, deletePayment, writeOffBadDebt, undoBadDebt } from "../services/clientApi";
+import { Trash2, Mail, Ban, Undo2, MoreHorizontal, Pencil } from "lucide-react";
+import { addPayment, updatePayment, deletePayment, writeOffBadDebt, undoBadDebt } from "../services/clientApi";
 import "./PaymentManager.css";
 import PaymentReminderDialog from "./PaymentReminderDialog";
 import DateInput from "./DateInput";
@@ -57,6 +57,14 @@ function splitPayment(entered, gst, tds, contractHasGst, contractGstPercent) {
   const counted = round2(settled - (contractHasGst ? 0 : gstAmount) + gstNotCharged);
   return { entered: a, gstPercent: g, tdsPercent: t, taxable, gst: gstAmount, tds: tdsAmount, gstNotCharged, counted, bank: round2(bank) };
 }
+
+/**
+ * The amount that was typed for a saved payment (only the worked-out figures
+ * are stored): with GST included it's taxable + GST, otherwise the taxable
+ * value — or just the amount on payments without any tax split.
+ */
+const enteredOf = (p) =>
+  p.gstAmount > 0 && p.gstMode === "included" ? round2((p.taxableAmount || 0) + p.gstAmount) : (p.taxableAmount ?? p.amount);
 
 /** What reached the bank for a saved payment (older records didn't store it). */
 const bankOf = (p) => p.bankAmount ?? round2((p.amount || 0) - (p.tdsAmount || 0));
@@ -179,6 +187,9 @@ const PaymentManager = ({ contract, onUpdated }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState(null);
+  // The payment being edited in the form above (null = adding a new one).
+  const [editingId, setEditingId] = useState(null);
+  const formRef = useRef(null);
   const [reminding, setReminding] = useState(false);
   // Bad debt: null = closed, otherwise the reason being typed.
   const [badDebtReason, setBadDebtReason] = useState(null);
@@ -208,13 +219,16 @@ const PaymentManager = ({ contract, onUpdated }) => {
       if (!payload.nextDueDate || settlesDue) delete payload.nextDueDate;
       if (!payload.gstEnabled) { delete payload.gstPercent; delete payload.gstMode; }
       // GST off on a contract with GST = received without GST (the GST on it isn't charged).
-      if (!payload.gstEnabled && contractGst > 0) payload.withoutGst = true;
+      if (!payload.gstEnabled && splitGst > 0) payload.withoutGst = true;
       if (!payload.tdsEnabled) { delete payload.tdsPercent; delete payload.tdsMode; }
-      const response = await addPayment(contract._id, payload);
+      const response = editingPayment
+        ? await updatePayment(contract._id, editingPayment._id, payload)
+        : await addPayment(contract._id, payload);
       onUpdated(response.data.contract);
-      setForm((prev) => ({ ...prev, amount: "", notes: "" }));
+      if (editingPayment) cancelEdit();
+      else setForm((prev) => ({ ...prev, amount: "", notes: "" }));
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to add payment");
+      setError(err.response?.data?.message || (editingPayment ? "Failed to update payment" : "Failed to add payment"));
     } finally {
       setLoading(false);
     }
@@ -249,8 +263,49 @@ const PaymentManager = ({ contract, onUpdated }) => {
     }
   };
 
+  // Fill the form with a saved payment to correct it.
+  const startEdit = (p) => {
+    const d = realDate(p.paymentDate);
+    setForm((prev) => ({
+      ...prev,
+      amount: String(enteredOf(p)),
+      paymentDate: d ? toLocalDateInput(d) : prev.paymentDate,
+      method: p.method || "Other",
+      notes: p.notes || "",
+      gstEnabled: p.gstAmount > 0,
+      gstPercent: String(p.gstPercent || contract?.gstPercent || 18),
+      gstMode: p.gstMode || "excluded",
+      tdsEnabled: p.tdsAmount > 0,
+      tdsPercent: String(p.tdsPercent || contract?.tdsPercent || 2),
+      tdsMode: p.tdsMode || "excluded",
+    }));
+    setEditingId(p._id);
+    setError("");
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
+  // Back to adding a new payment, with the contract's own GST / TDS settings.
+  const cancelEdit = () => {
+    setEditingId(null);
+    setError("");
+    setForm((prev) => ({
+      ...prev,
+      amount: "",
+      notes: "",
+      paymentDate: toLocalDateInput(new Date()),
+      method: "UPI",
+      gstEnabled: !!contract?.gstEnabled,
+      gstPercent: String(contract?.gstPercent || 18),
+      gstMode: "excluded",
+      tdsEnabled: !!contract?.tdsEnabled,
+      tdsPercent: String(contract?.tdsPercent || 2),
+      tdsMode: "excluded",
+    }));
+  };
+
   const handleDelete = async (paymentId, amount) => {
     if (!window.confirm(`Delete this ₹${Number(amount).toLocaleString("en-IN")} payment? This cannot be undone.`)) return;
+    if (paymentId === editingId) cancelEdit();
     setDeletingId(paymentId);
     setError("");
     try {
@@ -270,18 +325,25 @@ const PaymentManager = ({ contract, onUpdated }) => {
   const isOverdue = Boolean(nextDue && dueAmount > 0 && nextDue < new Date());
   const contractHasGst = !!contract?.gstEnabled;
   const contractGst = contractHasGst ? Number(contract?.gstPercent) || 0 : 0;
+  // While editing, the payment's old version no longer counts.
+  const editingPayment = editingId ? (contract?.payments || []).find((p) => p._id === editingId) || null : null;
+  // Older payments on a GST contract could be saved with GST off but not as
+  // "received without GST" — editing one keeps it that way (no GST not charged).
+  const plainOldPayment = Boolean(editingPayment && contractGst > 0 && !(editingPayment.gstAmount > 0) && !(editingPayment.gstNotCharged > 0));
+  const splitGst = plainOldPayment ? 0 : contractGst;
   const split = splitPayment(
     form.amount,
     { on: form.gstEnabled, percent: form.gstPercent, mode: form.gstMode },
     { on: form.tdsEnabled, percent: form.tdsPercent, mode: form.tdsMode },
     contractHasGst,
-    contractGst,
+    splitGst,
   );
   const hasAmount = split.entered > 0;
-  // What's still due once this payment is added.
   const dueBefore = Math.max(0, round2(dueAmount));
-  const dueAfter = round2(dueBefore - (hasAmount ? split.counted : 0));
-  const settlesDue = dueBefore <= 0 || (hasAmount && dueAfter <= 0);
+  const dueBase = editingPayment ? Math.max(0, round2(dueAmount + (editingPayment.amount || 0))) : dueBefore;
+  // What's still due once this payment is added (or saved).
+  const dueAfter = round2(dueBase - (hasAmount ? split.counted : 0));
+  const settlesDue = dueBase <= 0 || (hasAmount && dueAfter <= 0);
   const gstOn = form.gstEnabled && split.gstPercent > 0;
   const tdsOn = form.tdsEnabled && split.tdsPercent > 0;
   const noGstOn = split.gstNotCharged > 0;
@@ -449,8 +511,13 @@ const PaymentManager = ({ contract, onUpdated }) => {
       {badDebt && error && <div className="error-message">{error}</div>}
 
       {!badDebt && (
-      <form className="add-payment-form" onSubmit={handleSubmit}>
-        <h4>Update Received Payment</h4>
+      <form className={`add-payment-form ${editingPayment ? "is-editing" : ""}`} onSubmit={handleSubmit} ref={formRef} data-payment-form={editingPayment ? "edit" : "add"}>
+        <h4>{editingPayment ? "Edit Payment" : "Update Received Payment"}</h4>
+        {editingPayment && (
+          <div className="pay-edit-banner" data-pay-edit-banner>
+            Editing the {fmtINR(bankOf(editingPayment))} payment of {new Date(editingPayment.paymentDate).toLocaleDateString("en-IN")}. Saving replaces it.
+          </div>
+        )}
         {error && <div className="error-message">{error}</div>}
         <div className="form-row">
           <div className="form-field">
@@ -479,7 +546,8 @@ const PaymentManager = ({ contract, onUpdated }) => {
           <div className="form-field">
             <label>Payment Type</label>
             <select name="method" value={form.method} onChange={handleChange}>
-              {PAYMENT_METHODS.map((m) => (
+              {/* An older payment may use a method that's no longer offered — keep it selectable. */}
+              {(PAYMENT_METHODS.includes(form.method) ? PAYMENT_METHODS : [...PAYMENT_METHODS, form.method]).map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
@@ -499,7 +567,7 @@ const PaymentManager = ({ contract, onUpdated }) => {
             amountLabel={!hasAmount ? "Enter the amount to see the GST"
               : form.gstMode === "included" ? `${fmtINR(split.gst)} GST is inside ${fmtINR(split.entered)}`
                 : `+ ${fmtINR(split.gst)} GST added on top`}
-            offNote={contractGst > 0 ? `Received without GST${form.method === "Cash" ? " (cash)" : ""} — no GST is charged on this part` : undefined}
+            offNote={splitGst > 0 ? `Received without GST${form.method === "Cash" ? " (cash)" : ""} — no GST is charged on this part` : undefined}
           />
           <TaxToggle
             id="payment-tds"
@@ -553,7 +621,7 @@ const PaymentManager = ({ contract, onUpdated }) => {
             <div className="form-field">
               <label>Next Due Date</label>
               <div className="due-cleared" data-due-cleared>
-                {dueBefore <= 0
+                {dueBase <= 0
                   ? "No dues left on this contract — no next due date needed."
                   : dueAfter < 0
                     ? `This payment clears the due (${fmtINR(-dueAfter)} more than what was due) — no next due date needed.`
@@ -578,9 +646,14 @@ const PaymentManager = ({ contract, onUpdated }) => {
             </div>
           )}
         </div>
-        <button type="submit" disabled={loading}>
-          {loading ? "Saving..." : "Add Payment"}
-        </button>
+        <div className="pay-form-actions">
+          <button type="submit" disabled={loading} data-pay-submit>
+            {loading ? "Saving..." : editingPayment ? "Save changes" : "Add Payment"}
+          </button>
+          {editingPayment && (
+            <button type="button" className="pay-cancel-edit" onClick={cancelEdit} disabled={loading} data-pay-cancel-edit>Cancel</button>
+          )}
+        </div>
         <p className="form-hint">
           Excluded adds the tax on top of the amount; Included means it&apos;s already inside the amount. TDS counts as received. GST counts toward the due only when the contract&apos;s value includes GST. On a contract with GST, keep GST off for a payment received without GST (cash) — it comes off the amount before GST. Due payment = Total Payment − Received Payment − GST not charged.
         </p>
@@ -608,7 +681,7 @@ const PaymentManager = ({ contract, onUpdated }) => {
             </thead>
             <tbody>
               {contract.payments.map((payment) => (
-                <tr key={payment._id}>
+                <tr key={payment._id} className={payment._id === editingId ? "is-editing" : undefined}>
                   <td>{new Date(payment.paymentDate).toLocaleDateString("en-IN")}</td>
                   <td>
                     {fmtINR(paymentsWithTax ? bankOf(payment) : payment.amount)}
@@ -629,10 +702,24 @@ const PaymentManager = ({ contract, onUpdated }) => {
                   )}
                   <td>{payment.method}</td>
                   <td>{payment.notes || "—"}</td>
-                  <td>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    {!badDebt && (
+                      <button
+                        type="button"
+                        title="Edit payment"
+                        aria-label="Edit payment"
+                        onClick={() => startEdit(payment)}
+                        disabled={loading}
+                        data-pay-edit
+                        style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", color: "#2563eb", cursor: "pointer", padding: 4 }}
+                      >
+                        <Pencil size={14} strokeWidth={2.1} />
+                      </button>
+                    )}
                     <button
                       type="button"
                       title="Delete payment"
+                      aria-label="Delete payment"
                       disabled={deletingId === payment._id}
                       onClick={() => handleDelete(payment._id, bankOf(payment))}
                       style={{

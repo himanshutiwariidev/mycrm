@@ -256,7 +256,10 @@ export function contractWizardReducer(state, action) {
             if (sel.path === path) {
               // A linked platform's shared fields only ever come from its source.
               if (isSharedField && getActiveLinkSource(cat.selections, sel)) return sel;
-              return { ...sel, values: { ...sel.values, [fieldName]: value } };
+              // A leaf with `labelField` (e.g. Other Services' "Service Name") takes its title from that field.
+              const leafConfig = getLeafConfig(categoryId, path);
+              const label = leafConfig?.labelField === fieldName ? String(value ?? "").trim() || leafConfig.label : sel.label;
+              return { ...sel, label, values: { ...sel.values, [fieldName]: value } };
             }
             // Mirror the source's edit into every platform linked to it.
             if (isSharedField && sel.linkedFrom === path) {

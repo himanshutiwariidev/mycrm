@@ -128,6 +128,9 @@ export const deleteDeliverable = (contractId, deliverableId) =>
 export const addPayment = (contractId, paymentData) =>
   API.post(`/clients/contracts/${contractId}/payments`, paymentData);
 
+export const updatePayment = (contractId, paymentId, paymentData) =>
+  API.put(`/clients/contracts/${contractId}/payments/${paymentId}`, paymentData);
+
 export const deletePayment = (contractId, paymentId) =>
   API.delete(`/clients/contracts/${contractId}/payments/${paymentId}`);
 

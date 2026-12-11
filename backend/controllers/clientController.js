@@ -1351,6 +1351,48 @@ exports.addPayment = async (req, res) => {
   }
 };
 
+// Every stored field of a payment that buildPayment() works out — an edit
+// rewrites all of them, so tax figures from the old version don't linger.
+const PAYMENT_FIELDS = ["amount", "paymentDate", "method", "notes", "taxableAmount", "bankAmount", "gstPercent", "gstAmount", "gstMode", "gstCounted", "tdsPercent", "tdsAmount", "tdsMode", "gstNotCharged"];
+
+/**
+ * PUT /contracts/:id/payments/:paymentId — correct a recorded payment.
+ * Takes the same form as adding one; the GST / TDS split is worked out again.
+ */
+exports.updatePayment = async (req, res) => {
+  try {
+    const { id, paymentId } = req.params;
+    const { nextDueDate } = req.body;
+    if (nextDueDate && !sensibleDate(nextDueDate)) return res.status(400).json({ message: "Enter a valid next due date" });
+
+    const contract = await Contract.findById(id);
+    if (!contract) return res.status(404).json({ message: "Contract not found" });
+    const payment = contract.payments.id(paymentId);
+    if (!payment) return res.status(404).json({ message: "Payment not found" });
+    if (writtenOffOf(contract)) {
+      return res.status(400).json({ message: "This contract's due was written off as bad debt — undo the bad debt first to change its payments" });
+    }
+
+    const built = buildPayment(req.body, { contractHasGst: !!contract.gstEnabled, contractGstPercent: contract.gstPercent });
+    if (built.error) return res.status(400).json({ message: built.error });
+
+    const before = describePayment(payment);
+    const next = { ...built.payment, paymentDate: built.payment.paymentDate || payment.paymentDate, method: built.payment.method || payment.method };
+    PAYMENT_FIELDS.forEach((k) => payment.set(k, next[k]));
+    if (nextDueDate) contract.nextDueDate = nextDueDate;
+    await contract.save(); // recomputes received / due (Contract pre-save)
+
+    const { amount, method } = next;
+    await logActivity(contract.clientId, "payment_updated", `${before} changed to ${describePayment(next)} on "${contract.projectName}"`, { contractId: contract._id, paymentId: payment._id, amount, method });
+
+    return res.json({ message: "Payment updated", contract: decorateContract(contract) });
+  } catch (error) {
+    console.error("Error updating payment:", error);
+    if (error.name === "ValidationError") return res.status(400).json({ message: "Check the payment details" });
+    return res.status(500).json({ message: error.message || "Failed to update payment" });
+  }
+};
+
 exports.deletePayment = async (req, res) => {
   try {
     const { id, paymentId } = req.params;

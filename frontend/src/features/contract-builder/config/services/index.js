@@ -11,6 +11,7 @@ import { aiServicesConfig } from "./aiServices";
 import { influencerMarketingConfig } from "./influencerMarketing";
 import { celebrityManagementConfig } from "./celebrityManagement";
 import { eventManagementConfig } from "./eventManagement";
+import { otherServicesConfig } from "./otherServices";
 
 /**
  * Full nested config (kind/groups/items) keyed by category id.
@@ -31,6 +32,7 @@ export const SERVICE_CONFIG = {
   influencerMarketing: influencerMarketingConfig,
   celebrityManagement: celebrityManagementConfig,
   eventManagement: eventManagementConfig,
+  otherServices: otherServicesConfig,
 };
 
 export function getCategoryConfig(categoryId) {

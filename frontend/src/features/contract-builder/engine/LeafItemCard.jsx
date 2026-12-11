@@ -40,7 +40,7 @@ export default function LeafItemCard({ categoryId, path, leafConfig }) {
     <Card className={cn("transition-colors", enabled ? "border-primary/40" : "border-border")}>
       <CardHeader className="flex-row items-center justify-between gap-3 space-y-0 py-3.5">
         <div>
-          <p className="text-sm font-medium leading-tight">{leafConfig.label}</p>
+          <p className="text-sm font-medium leading-tight">{(leafConfig.labelField && enabled && selection?.label) || leafConfig.label}</p>
           {leafConfig.description && (
             <p className="text-xs text-muted-foreground">{leafConfig.description}</p>
           )}

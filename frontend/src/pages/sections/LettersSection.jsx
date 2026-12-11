@@ -5,9 +5,6 @@ import API from "../../services/api";
 import { ConfirmModal, FormField, IconBtn, Modal, T, baseInpNoIcon, fmtShortDate } from "./shared";
 import { NAVY, ORANGE, STAFF_EXCLUDED, LETTERS, dateOnly, btn, th, td, openPdf } from "./hrDocs";
 
-// HR letters (super admin + HR): offer, relieving, internship offer and
-// internship certificate — generated as PDFs on the company letterhead,
-// numbered, kept, and downloadable / emailable any time.
 
 // ── Letters ─────────────────────────────────────────────────────────────────
 

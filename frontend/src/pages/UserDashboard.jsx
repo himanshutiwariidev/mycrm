@@ -28,6 +28,11 @@ import { groupDeliverableRows } from "../utils/mergeDeliverables";
 import { ProofButton, ProofDialog, proofsForTaskItem, useDeliverableProofs } from "../components/DeliverableProofs";
 import { ClientReportsDialog } from "../components/ClientMonthlyReports";
 import DateInput from "../components/DateInput";
+import SmoReports from "../components/SmoReports";
+
+// SMO Reports is not launched yet: the sidebar button is shown greyed out and
+// can't be opened. Set this to true to enable the feature.
+const SMO_REPORTS_ENABLED = false;
 
 // ─── shared theme (identical to AdminDashboard) ───────────────────────────────
 const T = {
@@ -299,7 +304,8 @@ export default function UserDashboard() {
   // ?tab=clients (etc.) opens that section — "Back to Clients" from a client page lands here.
   const [tab, setTab]       = useState(() => {
     const requested = new URLSearchParams(window.location.search).get("tab");
-    return ["dashboard", "tasks", "clients", "leave", "salary"].includes(requested) ? requested : "dashboard";
+    const allowed = ["dashboard", "tasks", "clients", "leave", "salary", "daily", ...(SMO_REPORTS_ENABLED ? ["smo"] : [])];
+    return allowed.includes(requested) ? requested : "dashboard";
   });
   const [toast, setToast]   = useState(null);
   // Phones only: the sidebar opens as a drawer (styles/mobile.css). No effect on desktop.
@@ -487,6 +493,7 @@ await API.patch(
     { id: "leave",     label: "Apply Leave", Icon: CalendarDays    },
     { id: "salary",    label: "Salary",      Icon: Shield          },
     { id: "daily",     label: "Daily Report", Icon: NotebookPen    },
+    { id: "smo",       label: "Generate Report", Icon: FileBarChart2, disabled: !SMO_REPORTS_ENABLED },
   ];
 
   const currentLabel = TABS.find(t => t.id === tab)?.label || "Dashboard";
@@ -509,7 +516,7 @@ await API.patch(
         .sidebar-nav { scrollbar-width: none; -ms-overflow-style: none; }
         .sidebar-nav::-webkit-scrollbar { display: none; }
         .nav-btn { border: none; cursor: pointer; font-family: inherit; background: transparent; transition: all .16s; }
-        .nav-btn:hover:not(.nav-active) { background: ${SB.hoverBg} !important; color: ${T.brand} !important; }
+        .nav-btn:hover:not(.nav-active):not(:disabled) { background: ${SB.hoverBg} !important; color: ${T.brand} !important; }
 
         .logout-btn { transition: background .16s, color .16s; cursor: pointer; border: none; font-family: inherit; }
         .logout-btn:hover { background: rgba(220,38,38,0.15) !important; color: #f87171 !important; }
@@ -548,19 +555,24 @@ await API.patch(
             <div style={{ fontSize: 10, color: SB.muted, letterSpacing: ".14em", textTransform: "uppercase", fontWeight: 700, padding: "4px 12px 10px" }}>
               NAVIGATION
             </div>
-            {TABS.map(({ id, label, Icon }, i) => {
+            {TABS.map(({ id, label, Icon, disabled }, i) => {
               const active = tab === id;
               const iconColor = paletteColor(i);
               return (
-                <button key={id} className={`nav-btn${active ? " nav-active" : ""}`} onClick={() => setTab(id)} style={{
+                <button key={id} className={`nav-btn${active ? " nav-active" : ""}`}
+                  onClick={disabled ? undefined : () => setTab(id)}
+                  disabled={disabled} aria-disabled={disabled || undefined}
+                  title={disabled ? "Coming soon" : undefined}
+                  style={{
                   display: "flex", alignItems: "center", gap: 10, width: "100%",
-                  padding: "10px 12px", borderRadius: 9, textAlign: "left",
+                  padding: "10px 12px", borderRadius: 9, textAlign: "left", whiteSpace: "nowrap",
                   color: active ? T.brand : SB.text,
                   background: active ? SB.activeBg : "transparent",
                   fontWeight: active ? 600 : 400, fontSize: 13.5,
                   borderLeft: `3px solid ${active ? T.brand : "transparent"}`,
+                  ...(disabled ? { opacity: 0.45, cursor: "not-allowed" } : {}),
                 }}>
-                  <Icon size={17} strokeWidth={2.2} color={iconColor} style={{ flexShrink: 0, filter: `drop-shadow(0 0 5px ${iconColor})` }} />
+                  <Icon size={17} strokeWidth={2.2} color={iconColor} style={{ flexShrink: 0, filter: disabled ? "none" : `drop-shadow(0 0 5px ${iconColor})` }} />
                   {label}
                   {active && <div style={{ marginLeft: "auto", width: 6, height: 6, borderRadius: "50%", background: T.brand, flexShrink: 0 }} />}
                 </button>
@@ -1064,6 +1076,9 @@ await API.patch(
             )}
 
             {tab === "daily" && <MyDailyReport />}
+
+            {/* ══ SMO REPORTS ════════════════════════════════════════════════ */}
+            {SMO_REPORTS_ENABLED && tab === "smo" && <SmoReports />}
 
             {/* ══ SALARY ═════════════════════════════════════════════════════ */}
             {tab === "salary" && <MySalarySlips />}

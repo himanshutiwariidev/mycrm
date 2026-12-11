@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Activity, ChevronDown, ChevronRight, Inbox } from "lucide-react";
+import { ChevronDown, ChevronRight, Inbox } from "lucide-react";
 import { T } from "./shared";
-import { ACTIVITY_META, fmtINR, fmtShortDate, fmtTimeAgo } from "./dashboardFormat";
+import { fmtINR, fmtShortDate } from "./dashboardFormat";
+import ClientPaymentsReport from "./ClientPaymentsReport";
 
 // The detailed lists behind the Super Admin Dashboard's "View All" links —
 // the same tables the dashboard always had, just moved off the main grid so
@@ -264,39 +265,15 @@ function RevenueByCaseType({ stats }) {
   );
 }
 
-function AllActivity({ activity }) {
-  if (!activity.length) return <Empty>No activity recorded yet</Empty>;
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: 440, overflowY: "auto" }}>
-      {activity.map((entry) => {
-        const meta = ACTIVITY_META[entry.type] || { Icon: Activity, color: T.textMuted };
-        const clientName = entry.clientId?.companyName || entry.clientId?.clientName;
-        return (
-          <div key={entry._id} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "8px 4px", borderBottom: `1px solid ${T.borderLight}` }}>
-            <div style={{ width: 28, height: 28, borderRadius: 99, flexShrink: 0, background: `${meta.color}1a`, display: "grid", placeItems: "center" }}>
-              <meta.Icon size={14} color={meta.color} strokeWidth={2.2} />
-            </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 13, color: T.textPrimary, lineHeight: 1.5 }}>{entry.message}</div>
-              {clientName && <div style={{ fontSize: 11.5, color: T.textMuted }}>{clientName}</div>}
-            </div>
-            <div style={{ fontSize: 11.5, color: T.textMuted, whiteSpace: "nowrap" }}>{fmtTimeAgo(entry.createdAt)}</div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 const DETAIL_TABS = [
   { id: "renewals", label: "Renewal Cases" },
   { id: "balance", label: "Balance Due" },
   { id: "services", label: "Service Wise Cases" },
   { id: "caseRevenue", label: "Revenue: Renewal / New" },
-  { id: "activity", label: "All Activity" },
+  { id: "payments", label: "Client Payments" },
 ];
 
-export default function DashboardDetails({ stats, activity, tab, onTabChange }) {
+export default function DashboardDetails({ stats, tab, onTabChange }) {
   return (
     <div className="sad-card" style={{ marginTop: 18 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 16, borderBottom: `1px solid ${T.border}` }} role="tablist">
@@ -324,7 +301,7 @@ export default function DashboardDetails({ stats, activity, tab, onTabChange }) 
       {tab === "balance" && <BalanceDueTable stats={stats} />}
       {tab === "services" && <ServiceWiseCases stats={stats} />}
       {tab === "caseRevenue" && <RevenueByCaseType stats={stats} />}
-      {tab === "activity" && <AllActivity activity={activity} />}
+      {tab === "payments" && <ClientPaymentsReport />}
     </div>
   );
 }

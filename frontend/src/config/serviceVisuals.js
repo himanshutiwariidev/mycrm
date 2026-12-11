@@ -68,6 +68,7 @@ const CATEGORY_COLORS = {
   influencerMarketing: "#e11d48",
   celebrityManagement: "#ca8a04",
   eventManagement: "#0891b2",
+  otherServices: "#64748b",
 };
 
 /** Category-level icon+color fallback, driven by the existing SERVICE_CATEGORIES lucide icon names. */

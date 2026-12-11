@@ -1,17 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, BadgeIndianRupee, CalendarDays, ChartColumnBig,
+  Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, BadgeIndianRupee, CalendarDays, ChartColumnBig,
   ChartNoAxesColumnIncreasing, CircleAlert, Clock, Database, Handshake, Landmark, Lightbulb, RefreshCw,
   UserPlus, Users, Wallet,
 } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { T } from "./shared";
-import API from "../../services/api";
 import DateRangePicker, { computeRangeForPreset } from "../../components/DateRangePicker";
-import MonthFilter from "../../components/MonthFilter";
-import { currentMonthKey, monthLabel } from "../../utils/taskPeriods";
 import DashboardDetails from "./DashboardDetails";
-import { fmtCompactINR, fmtINR, fmtShortDate } from "./dashboardFormat";
+import { ACTIVITY_META, fmtCompactINR, fmtINR, fmtTimeAgo } from "./dashboardFormat";
 import "./DashboardSection.css";
 
 const DASHBOARD_RANGE_STORAGE_KEY = "crm_main_dashboard_date_range";
@@ -321,62 +318,31 @@ function DueSummary({ stats, renewalClients, balanceClients, onOpen }) {
 }
 
 // ── Row 4 ─────────────────────────────────────────────────────────────────
-function ClientMonthlyPaymentsCard() {
-  const [month, setMonth] = useState(currentMonthKey);
-  const [data, setData] = useState({ loadedMonth: null, availableMonths: [], totalCollected: 0, clientCount: 0, clients: [] });
-  const reqIdRef = useRef(0);
-
-  useEffect(() => {
-    const reqId = ++reqIdRef.current;
-    API.get("/clients/monthly-payments", { params: { month } })
-      .then((res) => {
-        if (reqId === reqIdRef.current) {
-          setData({
-            loadedMonth: month,
-            ...(res.data || { availableMonths: [], totalCollected: 0, clientCount: 0, clients: [] }),
-          });
-        }
-      })
-      .catch(() => {
-        if (reqId === reqIdRef.current) {
-          setData((prev) => ({ ...prev, loadedMonth: month, clients: [], totalCollected: 0, clientCount: 0 }));
-        }
-      });
-  }, [month]);
-
-  const loading = data.loadedMonth !== month;
-  const clients = data.clients || [];
-
+/** Activity across the CRM, newest first (the list scrolls). */
+function RecentActivityCard({ activity }) {
+  const recent = activity;
   return (
-    <div className="sad-card sad-payments-card">
+    <div className="sad-card sad-payments-card" data-recent-activity>
       <div className="sad-card-head sad-payments-head">
-        <CardTitle Icon={BadgeIndianRupee} color="#16a34a" bg="#dcfce7">Client Payments</CardTitle>
-        <MonthFilter value={month} onChange={setMonth} months={data.availableMonths} />
+        <CardTitle Icon={Activity} color="#2563eb" bg="#dbeafe">Recent Activity</CardTitle>
       </div>
-      <div className="sad-payments-summary">
-        <span>{plural(data.clientCount || 0, "client")} paid in {monthLabel(month, true)}</span>
-        <span>Total: <strong>{fmtINR(data.totalCollected)}</strong></span>
-      </div>
-      {loading && !clients.length ? (
-        <div className="sad-payments-empty">Loading payments…</div>
-      ) : clients.length === 0 ? (
-        <div className="sad-payments-empty">No client payments recorded in {monthLabel(month, true)}</div>
+      {recent.length === 0 ? (
+        <div className="sad-payments-empty">No activity recorded yet</div>
       ) : (
         <div className="sad-payments-list">
-          {clients.map((c) => {
-            const name = c.companyName || c.clientName;
-            const metaParts = [
-              plural(c.paymentCount, "payment"),
-              c.methods?.length ? c.methods.join(", ") : null,
-              c.lastPaymentDate ? fmtShortDate(c.lastPaymentDate) : null,
-            ].filter(Boolean);
+          {recent.map((entry) => {
+            const meta = ACTIVITY_META[entry.type] || { Icon: Activity, color: T.textMuted };
+            const clientName = entry.clientId?.companyName || entry.clientId?.clientName;
             return (
-              <div key={c.clientId} className="sad-payments-row">
-                <div className="sad-payments-client">
-                  <div className="sad-payments-name" title={name}>{name}</div>
-                  <div className="sad-payments-meta" title={metaParts.join(" · ")}>{metaParts.join(" · ")}</div>
+              <div key={entry._id} className="sad-activity-row">
+                <span className="sad-activity-icon" style={{ background: `${meta.color}1a` }}>
+                  <meta.Icon size={12} color={meta.color} strokeWidth={2.2} />
+                </span>
+                <div className="sad-activity-text">
+                  <div className="sad-activity-msg" title={entry.message}>{entry.message}</div>
+                  {clientName && <div className="sad-activity-client">{clientName}</div>}
                 </div>
-                <span className="sad-payments-amount">{fmtINR(c.totalPaid)}</span>
+                <span className="sad-activity-time">{fmtTimeAgo(entry.createdAt)}</span>
               </div>
             );
           })}
@@ -502,13 +468,13 @@ export default function DashboardSection({ dashboardStats, activityLog, fetchDas
         </div>
 
         <div className="sad-row sad-row-bottom">
-          <ClientMonthlyPaymentsCard />
+          <RecentActivityCard activity={activity} />
           <QuickStats stats={stats} copy={copy} />
         </div>
       </div>
 
       <div ref={detailsRef} style={{ scrollMarginTop: 76 }}>
-        {detailTab && <DashboardDetails stats={stats} activity={activity} tab={detailTab} onTabChange={setDetailTab} />}
+        {detailTab && <DashboardDetails stats={stats} tab={detailTab} onTabChange={setDetailTab} />}
       </div>
     </div>
   );

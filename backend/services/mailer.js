@@ -2,6 +2,7 @@ const dns = require("dns").promises;
 const net = require("net");
 const nodemailer = require("nodemailer");
 const MailAccount = require("../models/MailAccount");
+const { HrMailAccount } = require("../models/MailAccount");
 const User = require("../models/User");
 const { decrypt } = require("../utils/secretBox");
 
@@ -9,6 +10,10 @@ const { decrypt } = require("../utils/secretBox");
 // EVERY email the CRM sends — whoever triggers it — goes out from it.
 // Without one, the SMTP settings from .env are used, exactly as before.
 // (The super admin recovery email does not use this — it always uses .env.)
+//
+// HR emails (salary slips, offer / relieving / other letters) are sent with
+// purpose "hr": they go from the separate HR mailbox when the super admin has
+// connected one (HR Mail Settings), otherwise they follow the rule above.
 
 /** Known providers: SMTP host/port and a hint shown in the form. */
 const PROVIDERS = {
@@ -82,22 +87,24 @@ const companyFrom = (defaultName) => {
 const quoteName = (s) => String(s || "").replace(/["\\\r\n]/g, "").trim();
 
 /** The mailbox the super admin connected (and left switched on), if any. */
-async function companyAccount() {
+async function adminAccount(Model) {
   const admins = await User.find({ role: "admin" }).select("_id").lean();
   if (!admins.length) return null;
-  return MailAccount.findOne({ user: { $in: admins.map((a) => a._id) }, enabled: true }).sort({ updatedAt: -1 }).lean();
+  return Model.findOne({ user: { $in: admins.map((a) => a._id) }, enabled: true }).sort({ updatedAt: -1 }).lean();
 }
+const companyAccount = () => adminAccount(MailAccount);
 
 /**
- * How to send: { transporter, from, replyTo, personal } — the super admin's
- * mailbox if connected, otherwise the .env SMTP.
+ * How to send: { transporter, from, replyTo, personal } — for HR mail the HR
+ * mailbox if connected; then the company mailbox if connected; else the .env SMTP.
  */
-async function senderFor(_userId, defaultName) {
-  const account = await companyAccount();
+async function senderFor(_userId, defaultName, purpose = "general") {
+  const hrAccount = purpose === "hr" ? await adminAccount(HrMailAccount) : null;
+  const account = hrAccount || (await companyAccount());
   if (!account) return { transporter: companyTransport(), from: companyFrom(defaultName), personal: false };
   const password = decrypt(account.passwordEnc);
   if (!password) {
-    const e = new Error("The company mailbox password can't be read any more. The super admin needs to enter it again in Mail Settings (or switch the mailbox off).");
+    const e = new Error(`The ${hrAccount ? "HR" : "company"} mailbox password can't be read any more. The super admin needs to enter it again in Mail Settings${hrAccount ? " → HR mail" : ""} (or switch the mailbox off).`);
     e.statusCode = 400;
     throw e;
   }
@@ -108,6 +115,8 @@ async function senderFor(_userId, defaultName) {
     replyTo: account.replyTo || undefined,
     personal: true,
     account,
+    Model: hrAccount ? HrMailAccount : MailAccount,
+    kind: hrAccount ? "HR" : "company",
   };
 }
 
@@ -115,15 +124,16 @@ async function senderFor(_userId, defaultName) {
  * Send one CRM email. `userId` (who triggered it) only shapes the error text:
  * the super admin is told to fix Mail Settings, others to ask the super admin.
  */
-async function sendAs(userId, mail, { defaultName } = {}) {
-  const s = await senderFor(userId, defaultName);
+async function sendAs(userId, mail, { defaultName, purpose } = {}) {
+  const s = await senderFor(userId, defaultName, purpose);
   try {
     return await s.transporter.sendMail({ ...mail, from: s.from, ...(s.replyTo ? { replyTo: s.replyTo } : {}) });
   } catch (err) {
     if (!s.personal) throw err;
-    await MailAccount.updateOne({ _id: s.account._id }, { lastError: friendlyError(err, s.account.provider).slice(0, 500) }).catch(() => {});
+    await s.Model.updateOne({ _id: s.account._id }, { lastError: friendlyError(err, s.account.provider).slice(0, 500) }).catch(() => {});
     const isAdmin = userId && String(userId) === String(s.account.user);
-    const e = new Error(`Couldn't send from the company mailbox (${s.account.email}): ${friendlyError(err, s.account.provider)} ${isAdmin ? "Fix it in Mail Settings." : "Please ask the super admin to check Mail Settings."}`);
+    const where = s.kind === "HR" ? "Mail Settings → HR mail" : "Mail Settings";
+    const e = new Error(`Couldn't send from the ${s.kind} mailbox (${s.account.email}): ${friendlyError(err, s.account.provider)} ${isAdmin ? `Fix it in ${where}.` : `Please ask the super admin to check ${where}.`}`);
     e.statusCode = 400;
     throw e;
   }

@@ -1,5 +1,5 @@
 /**
- * Lightweight metadata for the 13 top-level categories, used by Step2's
+ * Lightweight metadata for the top-level categories, used by Step2's
  * selection grid/search. Full nested field configuration lives in ./services.
  */
 export const SERVICE_CATEGORIES = [
@@ -16,6 +16,7 @@ export const SERVICE_CATEGORIES = [
   { id: "influencerMarketing", label: "Influencer Marketing", icon: "Users", description: "Collaboration, tag and visit reels with influencers." },
   { id: "celebrityManagement", label: "Celebrity Enrollment / Management", icon: "Star", description: "Celebrity endorsements, exclusivity & usage rights." },
   { id: "eventManagement", label: "Event Management", icon: "CalendarDays", description: "End-to-end event planning, production and branding." },
+  { id: "otherServices", label: "Other Services", icon: "CirclePlus", description: "Any service not listed above — name it yourself." },
 ];
 
 export function getCategoryMeta(categoryId) {

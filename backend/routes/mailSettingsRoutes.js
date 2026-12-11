@@ -23,4 +23,11 @@ router.patch("/me", ...auth, c.setEnabled);
 router.post("/me/test", ...auth, connectLimiter, c.testMine);
 router.delete("/me", ...auth, c.removeMine);
 
+// The separate HR mailbox: only HR emails (salary slips, offer / relieving / other letters) use it.
+router.get("/hr", ...auth, c.hr.getMine);
+router.put("/hr", ...auth, connectLimiter, c.hr.saveMine);
+router.patch("/hr", ...auth, c.hr.setEnabled);
+router.post("/hr/test", ...auth, connectLimiter, c.hr.testMine);
+router.delete("/hr", ...auth, c.hr.removeMine);
+
 module.exports = router;

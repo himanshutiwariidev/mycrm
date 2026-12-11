@@ -43,6 +43,7 @@ export const ACTIVITY_META = {
   deliverable_updated: { Icon: Package, color: "#2563eb" },
   payment_added: { Icon: IndianRupee, color: "#16a34a" },
   payment_deleted: { Icon: IndianRupee, color: "#dc2626" },
+  payment_updated: { Icon: IndianRupee, color: "#d97706" },
   reminder_created: { Icon: Bell, color: "#f7931e" },
   reminder_sent: { Icon: Send, color: "#16a34a" },
   portal_enabled: { Icon: ShieldCheck, color: "#7c3aed" },

@@ -68,7 +68,7 @@ async function emailLetter(letter, senderId) {
   }
   const meta = LETTER_TYPES[letter.type];
   const pdf = await generateLetterPdf(letter);
-  // From the company mailbox set up by the super admin (Mail Settings), else the .env SMTP.
+  // From the HR mailbox (Mail Settings → HR mail), else the company mailbox, else the .env SMTP.
   await sendAs(senderId, {
     to: letter.recipientEmail,
     subject: `${meta.title} - ${COMPANY.name}`,
@@ -81,7 +81,7 @@ async function emailLetter(letter, senderId) {
         </div>
       </div>`,
     attachments: [{ filename: fileName(letter), content: pdf, contentType: "application/pdf" }],
-  }, { defaultName: COMPANY.name });
+  }, { defaultName: COMPANY.name, purpose: "hr" });
   letter.emailedAt = new Date();
   await letter.save();
 }

@@ -558,3 +558,82 @@
   flex: none !important;
   min-height: 0;
 }
+
+/* Client Payments as a detailed-reports tab */
+.sad-payments-summary--report {
+  flex-wrap: wrap;
+  font-size: 13px;
+  padding-bottom: 10px;
+}
+
+.sad-payments-list--report {
+  max-height: 440px;
+}
+
+.sad-payments-list--report .sad-payments-row {
+  padding: 9px 4px;
+}
+
+.sad-payments-list--report .sad-payments-name {
+  font-size: 13.5px;
+}
+
+.sad-payments-list--report .sad-payments-meta {
+  font-size: 12px;
+}
+
+.sad-payments-list--report .sad-payments-amount {
+  font-size: 14px;
+}
+
+/* Recent activity (dashboard bottom row) */
+.sad-activity-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 6px 2px;
+  border-bottom: 1px solid #f0f1f6;
+}
+
+.sad-activity-row:last-child {
+  border-bottom: none;
+}
+
+.sad-activity-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.sad-activity-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.sad-activity-msg {
+  font-size: 12.5px;
+  color: #0f172a;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.sad-activity-client {
+  font-size: 11px;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sad-activity-time {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  flex-shrink: 0;
+}

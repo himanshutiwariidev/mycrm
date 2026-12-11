@@ -720,3 +720,34 @@
   font-weight: 400;
   color: #94a3b8;
 }
+
+/* Editing a saved payment */
+.add-payment-form.is-editing {
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.pay-edit-banner {
+  font-size: 12.5px;
+  color: #1e40af;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.pay-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.add-payment-form .pay-cancel-edit {
+  background: #fff;
+  color: #374151;
+  border: 1px solid #d1d5db;
+}
+
+.payment-history tr.is-editing td {
+  background: #eff6ff;
+}

@@ -25,5 +25,9 @@ const MailAccountSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Explicit collection name: this MongoDB database is shared with an unrelated system.
+// Explicit collection names: this MongoDB database is shared with an unrelated system.
 module.exports = mongoose.model("MailAccount", MailAccountSchema, "crmMailAccounts");
+
+// The HR mailbox: same fields, kept apart. Only HR emails (salary slips,
+// offer / relieving / other letters) go from it — see services/mailer.js.
+module.exports.HrMailAccount = mongoose.model("HrMailAccount", MailAccountSchema.clone(), "crmHrMailAccounts");

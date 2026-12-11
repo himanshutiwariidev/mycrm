@@ -67,6 +67,7 @@ router.delete("/contracts/:id/deliverables/:deliverableId", authMiddleware, clie
 
 // Contract Payments Routes
 router.post("/contracts/:id/payments", authMiddleware, clientAccess, ownContract, clientController.addPayment);
+router.put("/contracts/:id/payments/:paymentId", authMiddleware, clientAccess, ownContract, clientController.updatePayment);
 router.delete("/contracts/:id/payments/:paymentId", authMiddleware, clientAccess, ownContract, clientController.deletePayment);
 
 // Email the client that a contract is up for renewal

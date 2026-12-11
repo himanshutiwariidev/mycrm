@@ -1,12 +1,16 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Mail, CheckCircle2, AlertTriangle, Eye, EyeOff, Send, Trash2, Pencil, Info, ShieldCheck, ExternalLink, Building2 } from "lucide-react";
+import { Mail, CheckCircle2, AlertTriangle, Eye, EyeOff, Send, Trash2, Pencil, Info, ShieldCheck, ExternalLink, Building2, BriefcaseBusiness } from "lucide-react";
 import API from "../services/api";
 
 // "Mail Settings" (super admin only): connect the company mailbox (Gmail,
 // Google Workspace, Zoho, Outlook, domain mail…). Every email the CRM sends —
 // whoever triggers it — goes from it. Without one, the server's default mail
 // (.env) is used. The super admin recovery email is never affected.
+//
+// A second, separate "HR mail" mailbox is used only for HR emails (salary
+// slips, offer / relieving / other letters). Without it, HR emails follow the
+// company mailbox rule above.
 
 const INK = "#0f172a";
 const MUTED = "#64748b";
@@ -35,6 +39,38 @@ const BADGE = {
 const APP_PASSWORD_LINK = { gmail: "https://myaccount.google.com/apppasswords", workspace: "https://myaccount.google.com/apppasswords" };
 
 const DEFAULT_SENDER = "Bharat Bizmart";
+
+/** The two mailboxes: API path and wording. */
+const KINDS = {
+  company: {
+    tab: "Company mail",
+    Icon: Building2,
+    base: "/mail-settings/me",
+    intro: "Every email the CRM sends, by any user (contracts, payment reminders, reports…), goes from this address. HR emails use the HR mailbox when one is connected.",
+    toggleTitle: "Send all CRM emails from this mailbox",
+    on: "On: every CRM email goes from this address.",
+    off: "Off: CRM emails go from the server's default mail.",
+    removeAsk: "Remove this mailbox? CRM emails will go from the server's default mail.",
+    empty: <>No mailbox connected yet. Right now CRM emails go from the <strong>server's default mail</strong>.</>,
+    formTitle: (edit) => (edit ? "Update the company mailbox" : "Connect the company mailbox"),
+    namePlaceholder: "e.g. Bharat Bizmart",
+    defaultName: DEFAULT_SENDER,
+  },
+  hr: {
+    tab: "HR mail",
+    Icon: BriefcaseBusiness,
+    base: "/mail-settings/hr",
+    intro: "Used only for HR emails: salary slips, offer letters, relieving letters, internship and other HR letters. All other CRM emails keep using the company mailbox.",
+    toggleTitle: "Send HR emails from this mailbox",
+    on: "On: salary slips and HR letters go from this address.",
+    off: "Off: HR emails go from the company mailbox (or the server's default mail).",
+    removeAsk: "Remove the HR mailbox? HR emails will go from the company mailbox (or the server's default mail).",
+    empty: <>No HR mailbox connected yet. Right now HR emails go from the <strong>company mailbox</strong> (or the server's default mail if none is set).</>,
+    formTitle: (edit) => (edit ? "Update the HR mailbox" : "Connect the HR mailbox"),
+    namePlaceholder: "e.g. Bharat Bizmart HR",
+    defaultName: `${DEFAULT_SENDER} HR`,
+  },
+};
 const emptyForm = (name = DEFAULT_SENDER) => ({ provider: "gmail", fromName: name, email: "", password: "", username: "", replyTo: "", host: "", port: 465, secure: true });
 const fmt = (d) => (d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 
@@ -44,9 +80,44 @@ function ProviderBadge({ id, size = 34 }) {
 }
 
 export default function MailSettings() {
+  const [kind, setKind] = useState("company");
+  return (
+    <div className="fade-up" style={{ maxWidth: 860 }} data-mail-settings>
+      {/* Header */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
+        <span style={{ width: 42, height: 42, borderRadius: 12, display: "grid", placeItems: "center", background: "#eff6ff", color: ACCENT }}><Mail size={20} /></span>
+        <div>
+          <h2 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 20, color: INK, margin: 0 }}>Mail Settings</h2>
+          <p style={{ fontSize: 13, color: MUTED, margin: "3px 0 0" }}>Connect the mailboxes the CRM sends from. The super admin recovery email is not affected.</p>
+        </div>
+      </div>
+
+      {/* Mailbox tabs */}
+      <div role="tablist" style={{ display: "inline-flex", gap: 4, padding: 4, borderRadius: 12, background: "#f1f5f9", marginBottom: 14 }}>
+        {Object.entries(KINDS).map(([id, k]) => {
+          const on = kind === id;
+          return (
+            <button key={id} type="button" role="tab" aria-selected={on} onClick={() => setKind(id)} data-mail-kind={id}
+              style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 14px", borderRadius: 9, border: "none", cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700,
+                background: on ? "#fff" : "transparent", color: on ? INK : MUTED, boxShadow: on ? "0 1px 2px rgba(15,23,42,.08)" : "none" }}>
+              <k.Icon size={15} /> {k.tab}
+            </button>
+          );
+        })}
+      </div>
+      <p style={{ fontSize: 13, color: MUTED, margin: "0 0 14px" }}>{KINDS[kind].intro}</p>
+
+      <MailboxPanel key={kind} kind={kind} />
+    </div>
+  );
+}
+
+/** Status, test / switch / remove, and the connect form for one mailbox. */
+function MailboxPanel({ kind }) {
+  const cfg = KINDS[kind];
   const [data, setData] = useState(null); // { account, providers }
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState(emptyForm());
+  const [form, setForm] = useState(emptyForm(cfg.defaultName));
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(""); // "save" | "test" | "toggle" | "remove"
   const [formError, setFormError] = useState("");
@@ -54,13 +125,13 @@ export default function MailSettings() {
 
   const load = useCallback(async () => {
     try {
-      const { data: res } = await API.get("/mail-settings/me");
+      const { data: res } = await API.get(cfg.base);
       setData(res);
       setEditing(!res.account);
     } catch (err) {
       toast.error(err.response?.data?.message || "Couldn't load mail settings");
     }
-  }, []);
+  }, [cfg.base]);
   useEffect(() => { load(); }, [load]);
 
   const account = data?.account;
@@ -72,7 +143,7 @@ export default function MailSettings() {
   const startEdit = () => {
     setForm(account
       ? { provider: account.provider, fromName: account.fromName, email: account.email, password: "", username: account.username === account.email ? "" : account.username, replyTo: account.replyTo, host: account.host, port: account.port, secure: account.secure }
-      : emptyForm());
+      : emptyForm(cfg.defaultName));
     setShowPw(false);
     setFormError("");
     setEditing(true);
@@ -84,7 +155,7 @@ export default function MailSettings() {
     setBusy("save");
     setFormError("");
     try {
-      const { data: res } = await API.put("/mail-settings/me", { ...form, port: Number(form.port), enabled: account ? account.enabled : true });
+      const { data: res } = await API.put(cfg.base, { ...form, port: Number(form.port), enabled: account ? account.enabled : true });
       toast.success(res.message);
       setData((d) => ({ ...d, account: res.account }));
       setEditing(false);
@@ -99,7 +170,7 @@ export default function MailSettings() {
     if (busy) return;
     setBusy("test");
     try {
-      const { data: res } = await API.post("/mail-settings/me/test");
+      const { data: res } = await API.post(`${cfg.base}/test`);
       toast.success(res.message);
       setData((d) => ({ ...d, account: res.account }));
     } catch (err) {
@@ -113,7 +184,7 @@ export default function MailSettings() {
     if (busy) return;
     setBusy("toggle");
     try {
-      const { data: res } = await API.patch("/mail-settings/me", { enabled: !account.enabled });
+      const { data: res } = await API.patch(cfg.base, { enabled: !account.enabled });
       toast.success(res.message);
       setData((d) => ({ ...d, account: res.account }));
     } catch (err) {
@@ -126,10 +197,10 @@ export default function MailSettings() {
     if (busy) return;
     setBusy("remove");
     try {
-      const { data: res } = await API.delete("/mail-settings/me");
+      const { data: res } = await API.delete(cfg.base);
       toast.success(res.message);
       setConfirmRemove(false);
-      setForm(emptyForm());
+      setForm(emptyForm(cfg.defaultName));
       setData((d) => ({ ...d, account: null }));
       setEditing(true);
     } catch (err) {
@@ -144,16 +215,7 @@ export default function MailSettings() {
   const providerLabel = (id) => providers.find((p) => p.id === id)?.label || id;
 
   return (
-    <div className="fade-up" style={{ maxWidth: 860 }} data-mail-settings>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
-        <span style={{ width: 42, height: 42, borderRadius: 12, display: "grid", placeItems: "center", background: "#eff6ff", color: ACCENT }}><Mail size={20} /></span>
-        <div>
-          <h2 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 20, color: INK, margin: 0 }}>Mail Settings</h2>
-          <p style={{ fontSize: 13, color: MUTED, margin: "3px 0 0" }}>Connect the company mailbox. Every email the CRM sends, by any user (contracts, payment reminders, reports, letters, salary slips), goes from this address. The super admin recovery email is not affected.</p>
-        </div>
-      </div>
-
+    <div data-mail-panel={kind}>
       {/* Current status */}
       {account ? (
         <div style={{ ...card, padding: 18, marginBottom: 16 }} data-mail-status>
@@ -188,8 +250,8 @@ export default function MailSettings() {
           )}
           <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 14, paddingTop: 14, borderTop: `1px solid ${LINE}`, cursor: "pointer" }}>
             <span>
-              <span style={{ display: "block", fontSize: 13.5, fontWeight: 600, color: INK }}>Send all CRM emails from this mailbox</span>
-              <span style={{ display: "block", fontSize: 12, color: MUTED, marginTop: 2 }}>{account.enabled ? "On: every CRM email goes from this address." : "Off: CRM emails go from the server's default mail."}</span>
+              <span style={{ display: "block", fontSize: 13.5, fontWeight: 600, color: INK }}>{cfg.toggleTitle}</span>
+              <span style={{ display: "block", fontSize: 12, color: MUTED, marginTop: 2 }}>{account.enabled ? cfg.on : cfg.off}</span>
             </span>
             <button type="button" role="switch" aria-checked={account.enabled} onClick={toggle} disabled={!!busy} data-mail-toggle
               style={{ width: 44, height: 24, borderRadius: 99, border: "none", padding: 2, cursor: "pointer", background: account.enabled ? "#16a34a" : "#cbd5e1", transition: "background .15s", flexShrink: 0 }}>
@@ -198,7 +260,7 @@ export default function MailSettings() {
           </label>
           {confirmRemove && (
             <div style={{ marginTop: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 10, padding: "10px 12px" }}>
-              <span style={{ fontSize: 13, color: "#991b1b" }}>Remove this mailbox? CRM emails will go from the server's default mail.</span>
+              <span style={{ fontSize: 13, color: "#991b1b" }}>{cfg.removeAsk}</span>
               <span style={{ display: "flex", gap: 8 }}>
                 <button type="button" style={btn(false)} onClick={() => setConfirmRemove(false)}>Cancel</button>
                 <button type="button" style={{ ...btn(true), background: "#dc2626" }} onClick={remove} disabled={!!busy} data-mail-remove-confirm>{busy === "remove" ? "Removing…" : "Remove"}</button>
@@ -208,15 +270,15 @@ export default function MailSettings() {
         </div>
       ) : (
         <div style={{ ...card, padding: "14px 16px", marginBottom: 16, display: "flex", gap: 12, alignItems: "center", background: "#f8fafc" }}>
-          <Building2 size={18} color={MUTED} />
-          <div style={{ fontSize: 13, color: "#334155" }}>No mailbox connected yet. Right now CRM emails go from the <strong>server's default mail</strong>.</div>
+          <cfg.Icon size={18} color={MUTED} />
+          <div style={{ fontSize: 13, color: "#334155" }}>{cfg.empty}</div>
         </div>
       )}
 
       {/* Form */}
       {editing && (
         <form onSubmit={save} style={{ ...card, padding: 20 }} data-mail-form>
-          <div style={{ fontSize: 14.5, fontWeight: 700, color: INK }}>{account ? "Update the company mailbox" : "Connect the company mailbox"}</div>
+          <div style={{ fontSize: 14.5, fontWeight: 700, color: INK }}>{cfg.formTitle(Boolean(account))}</div>
           <div style={{ fontSize: 12.5, color: MUTED, marginTop: 2, marginBottom: 14 }}>1. Choose your email provider</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(148px, 100%), 1fr))", gap: 8 }}>
             {providers.map((p) => {
@@ -266,7 +328,7 @@ export default function MailSettings() {
             </div>
             <div>
               <label style={label} htmlFor="mail-name">Sender name</label>
-              <input id="mail-name" value={form.fromName} onChange={(e) => set({ fromName: e.target.value })} placeholder="e.g. Bharat Bizmart" maxLength={120} style={input} />
+              <input id="mail-name" value={form.fromName} onChange={(e) => set({ fromName: e.target.value })} placeholder={cfg.namePlaceholder} maxLength={120} style={input} />
             </div>
             <div>
               <label style={label} htmlFor="mail-reply">Reply-to <span style={{ fontWeight: 400, color: MUTED }}>(optional)</span></label>

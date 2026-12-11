@@ -418,7 +418,7 @@ exports.paySalary = async (req, res) => {
     const pdfBuffer = await generateSalarySlipPdf({ user, slip: slipData });
     const safeMonth = salaryMonth.replace(/[^a-z0-9-_]/gi, "-");
 
-    // From the company mailbox set up by the super admin (Mail Settings), else the .env SMTP.
+    // From the HR mailbox (Mail Settings → HR mail), else the company mailbox, else the .env SMTP.
     await sendAs(req.user.id, {
       to: user.email,
       subject: `Salary Slip for ${salaryMonth}`,
@@ -439,7 +439,7 @@ exports.paySalary = async (req, res) => {
           contentType: "application/pdf",
         },
       ],
-    });
+    }, { purpose: "hr" });
 
     const slip = await SalarySlip.create(slipData);
 
