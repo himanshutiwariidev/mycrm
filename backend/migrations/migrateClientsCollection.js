@@ -1,18 +1,4 @@
-// One-time move of CRM clients from the shared "clients" collection to the
-// CRM's own "crmClients" collection (see the note at the bottom of
-// models/Client.js for why).
-//
-//   npm run migrate:clients                 dry run — shows what would happen
-//   npm run migrate:clients -- --apply      copy clients (same _id → all links keep working)
-//   npm run migrate:clients -- --cleanup    then remove the old copies from "clients"
-//
-// Safe to run more than once: clients already copied are skipped, and any
-// that were edited in the old collection afterwards (e.g. by a server still
-// running the old code) are updated. Documents that belong to the other
-// product (they carry a tenantId) are never copied, changed or deleted.
-//
-// Production: deploy the new code, run with --apply straight away, check the
-// app, then run --cleanup when happy. Works on any database MONGO_URI points at.
+
 require("dotenv").config({ quiet: true });
 const mongoose = require("mongoose");
 

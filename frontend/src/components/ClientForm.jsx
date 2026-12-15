@@ -183,7 +183,7 @@ const ClientForm = ({ client, onSuccess, onCancel }) => {
     zipCode: "",
     contactPerson: "",
     designation: "",
-    status: "open",
+    status: "converted",
     // "active" for current/ongoing clients, "inactive" (labeled "Dead" in the
     // UI) for past clients — lets old clients be entered into the CRM as
     // historical records instead of implying they're still being worked.

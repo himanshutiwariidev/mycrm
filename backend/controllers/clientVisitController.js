@@ -11,11 +11,7 @@ const {
 
 const MAX_PAGE_SIZE = 200;
 
-/**
- * Validates a browser geolocation fix from the request body. Returns
- * { fix } on success, { fix: null } when no coordinates were sent, or
- * { error } for malformed/out-of-range values.
- */
+
 function parseFix(body = {}) {
   const hasCoords = body.lat !== undefined && body.lat !== null && body.lng !== undefined && body.lng !== null;
   if (!hasCoords) return { fix: null };

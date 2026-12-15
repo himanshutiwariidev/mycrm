@@ -41,17 +41,13 @@ const ClientSchema = new mongoose.Schema(
     email: {
       type: String,
       unique: true,
-      // Email is optional — sparse keeps the unique index from treating every
-      // client that has no email as colliding with every other one (a plain
-      // unique index treats a missing field as null for all of them, so the
-      // second client saved without an email would otherwise fail to insert).
+      
       sparse: true,
       lowercase: true,
       trim: true,
       match: [/^\S+@\S+\.\S+$/, "Invalid email format"],
     },
-    // Required by the Add Client form (clientController.createClient); a client
-    // added with a meeting found on the spot can be saved without one.
+  
     phone: {
       type: String,
       trim: true,

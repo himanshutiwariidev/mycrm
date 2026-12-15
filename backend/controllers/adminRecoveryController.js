@@ -19,8 +19,7 @@ const clearOtpFields = (user) => {
   user.otpCodeHash = undefined;
   user.otpExpiresAt = undefined;
   user.otpAttempts = 0;
-  // otpSessionId is left untouched here — callers that need to fully
-  // invalidate a reset session clear it explicitly (see set-credentials).
+  
 };
 
 

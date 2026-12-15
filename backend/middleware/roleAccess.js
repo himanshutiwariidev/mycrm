@@ -1,10 +1,4 @@
-/**
- * Role gate. The branch manager ("manager") has the super admin's access
- * everywhere: any route open to "admin" is open to "manager" too — except
- * the routes guarded with requireSuperAdmin (the super admin's dashboard,
- * mail settings…). Which CLIENTS a manager sees is narrowed separately in
- * middleware/clientOwnership.js (never the super admin's own clients).
- */
+
 const requireRole = (...allowedRoles) => {
   const roles = allowedRoles.includes("admin") && !allowedRoles.includes("manager") ? [...allowedRoles, "manager"] : allowedRoles;
   return (req, res, next) => {

@@ -39,7 +39,7 @@ const resolveSalesPersonFields = async (value) => {
 
 exports.createClient = async (req, res) => {
   try {
-    const { referredBy, clientName, email, phone, companyName, brandName, gstNo,tanNo,salesPerson,leadSource,clientType,businessCategory,projectType, projectName, address, city, state, country, zipCode, contactPerson, designation, status, activeStatus, notes, password } = req.body;
+    const { referredBy, clientName, email, phone, companyName, brandName, gstNo,tanNo,salesPerson,leadSource,clientType,businessCategory,projectType, projectName, address, city, state, country, zipCode, contactPerson, designation, activeStatus, notes, password } = req.body;
 
     if (!clientName || !phone) {
       return res.status(400).json({ message: "Client name and phone are required" });
@@ -104,7 +104,9 @@ exports.createClient = async (req, res) => {
       zipCode,
       contactPerson,
       designation,
-      status: status || undefined,
+      // Added from the Clients section = an onboarded client, so always "converted".
+      // Open leads come only from telecalling (telecallingController).
+      status: "converted",
       activeStatus: activeStatus || undefined,
       notes,
       onboardedAt: new Date(),
@@ -517,10 +519,6 @@ exports.deleteClient = async (req, res) => {
   }
 };
 
-// Bulk delete — same cascade as the single-client route above, run once per
-// id. A partial failure (one bad id) doesn't abort the rest; the response
-// reports what actually got deleted so the frontend can refresh accurately
-// and flag anything that didn't go through.
 exports.bulkDeleteClients = async (req, res) => {
   try {
     const { ids } = req.body;

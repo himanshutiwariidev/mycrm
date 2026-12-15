@@ -1,14 +1,4 @@
-/**
- * Renames existing long contract numbers ("CONTRACT-1795254992293-968") to the
- * short format new contracts get: brand initials + date + time (IST) of when
- * the contract was created, e.g. "HT2011261653" (see utils/contractNumber.js).
- * Also updates the contract number mentioned in its auto-created tasks.
- *
- *   npm run migrate:contract-numbers            # dry run: shows old → new
- *   npm run migrate:contract-numbers -- --apply # renames
- *
- * Note: PDFs / emails already sent keep showing the old number.
- */
+
 require("dotenv").config();
 const mongoose = require("mongoose");
 const Contract = require("../models/Contract");

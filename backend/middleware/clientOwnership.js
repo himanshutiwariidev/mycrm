@@ -3,20 +3,7 @@ const Contract = require("../models/Contract");
 const PaymentReminder = require("../models/PaymentReminder");
 const User = require("../models/User");
 
-/**
- * Row-level access for non-admin roles on client-scoped routes.
- *
- * Role gates (requireRole) only say "sales may use this route"; they don't
- * say "…for their own clients". Without this, any sales person could read or
- * change another sales person's contracts, payments, deliverables and
- * reminders just by knowing the id. Admin (and any role not listed below)
- * passes straight through — this only ever narrows sales/user/sales-manager access.
- *
- * Sales manager and branch manager: every client, but never the clients a
- * super admin handles personally (an admin set as the client's sales person) —
- * those, and everything under them, stay private to the admins.
- */
-/** Roles that see all clients except the super admin's own. */
+
 const TEAM_WIDE_ROLES = ["salesmanager", "manager"];
 const isTeamWide = (user) => TEAM_WIDE_ROLES.includes(user?.role);
 const OWNER_FIELD_BY_ROLE = {

@@ -1,17 +1,4 @@
-/**
- * Payments recorded with GST before 23 Nov 2026 counted their GST toward the
- * contract even when the contract's value was written WITHOUT GST — so e.g. a
- * ₹59,000 cheque (₹50,000 + ₹9,000 GST) took ₹59,000 off a ₹1,01,000
- * contract and the due came out wrong (often negative).
- *
- * This recounts those payments the way new ones are counted
- * (utils/paymentTaxes.js): on a contract without GST only the taxable value
- * counts and the GST is kept as a record. It also stores what reached the
- * bank. Payments without a GST/TDS split are left exactly as they are.
- *
- *   npm run migrate:gst-payments            # dry run: shows before → after
- *   npm run migrate:gst-payments -- --apply # saves
- */
+
 require("dotenv").config();
 const mongoose = require("mongoose");
 const Contract = require("../models/Contract");

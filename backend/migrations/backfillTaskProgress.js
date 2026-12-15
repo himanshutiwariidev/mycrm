@@ -1,15 +1,4 @@
-/**
- * One-time backfill for month-by-month deliverable tracking.
- *
- * Before it existed, each contract-task item had a single running `delivered`
- * count. This copies that count into the item's per-period `progress` — as the
- * month the task was last updated (monthly/weekly items) or the whole contract
- * (one-time items) — exactly what the app does lazily on the first update, so
- * the month filter shows those deliveries in a fixed month from now on.
- *
- *   npm run migrate:task-progress            # dry run: shows what would change
- *   npm run migrate:task-progress -- --apply # writes the changes
- */
+
 require("dotenv").config();
 const mongoose = require("mongoose");
 const Task = require("../models/Task");

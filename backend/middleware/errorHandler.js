@@ -1,7 +1,4 @@
-// Centralised error handler — must be registered LAST with app.use().
-// Never exposes stack traces, internal paths, DB details, or raw error
-// messages in production.  Every recognised error class maps to a safe,
-// human-readable message.
+
 
 const errorHandler = (err, req, res, next) => { // eslint-disable-line no-unused-vars
   // Always log internally; never send the stack to the client.

@@ -6,9 +6,7 @@ const multer = require("multer");
 const DailyReport = require("../models/DailyReport");
 const User = require("../models/User");
 
-// Daily work reports. Employees submit their own; only the super admin can
-// read everyone's. Attachments live in a PRIVATE folder (not under the public
-// /uploads static route) and are served only through an authenticated route.
+
 
 const FILE_DIR = path.join(__dirname, "../storage/daily-reports"); // private: backend/storage is never served or committed
 const MAX_FILES_PER_REPORT = 10;

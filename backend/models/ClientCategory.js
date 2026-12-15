@@ -1,9 +1,6 @@
 const mongoose = require("mongoose");
 
-/**
- * A client's industry ("Category" in the client form). Added from the form's
- * "+" button instead of a fixed list; Client.businessCategory stores `value`.
- */
+
 const ClientCategorySchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 60 },
@@ -14,6 +11,4 @@ const ClientCategorySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Explicit collection name: this MongoDB database is shared with an unrelated
-// system (see Contract.js / Meeting.js).
 module.exports = mongoose.model("ClientCategory", ClientCategorySchema, "clientCategories");

@@ -16,22 +16,14 @@ const handleValidationErrors = (req, res, next) => {
   next();
 };
 
-// ── Allowed role values ─────────────────────────────────────────────────────
-// "admin" is intentionally excluded — only the hardcoded admin account or an
-// existing admin can hold that role; regular user creation is limited to these.
-// "manager" and "salesmanager" are creatable here too, but only by an admin caller (enforced in
-// userController.createUser, since this validator has no access to who's
-// calling — it only checks that the value is a structurally valid role).
+
 const VALID_USER_ROLES = ["user", "hr", "sales", "client", "manager", "telecaller", "salesmanager"];
 
 // Names: letters in any language (e.g. Hindi), spaces and ' . , - ( ).
 // Parentheses allow labels like "Priya Nair (Demo)"; still no digits, <, > etc.
 const NAME_PATTERN = /^[\p{L}\p{M}\s'.,()-]+$/u;
 
-// ── 1. Login validator ──────────────────────────────────────────────────────
-// Applies to both POST /api/login and POST /api/users/login.
-// This application has NO public registration — credentials are created only
-// by the admin.  Hardcoded admin login continues to work unchanged.
+
 const loginValidator = [
   body("email")
     .trim()

@@ -32,7 +32,7 @@ import SmoReports from "../components/SmoReports";
 
 // SMO Reports is not launched yet: the sidebar button is shown greyed out and
 // can't be opened. Set this to true to enable the feature.
-const SMO_REPORTS_ENABLED = false;
+const SMO_REPORTS_ENABLED = true;
 
 // ─── shared theme (identical to AdminDashboard) ───────────────────────────────
 const T = {

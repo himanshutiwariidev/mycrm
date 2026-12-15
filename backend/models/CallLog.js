@@ -1,11 +1,7 @@
 const mongoose = require("mongoose");
 const { CALL_OUTCOMES } = require("../utils/telecalling");
 
-/**
- * One phone call made by a telecaller. `calledAt` is the server's time
- * (authoritative for "calls today" counts); `connected` is derived from the
- * outcome and stored so stats can group on it cheaply.
- */
+
 const CallLogSchema = new mongoose.Schema(
   {
     telecaller: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },

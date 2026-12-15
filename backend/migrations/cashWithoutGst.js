@@ -1,17 +1,4 @@
-/**
- * Cash payments on a contract whose value includes GST used to count at face
- * value — ₹6,000 cash on ₹1,01,000 + 18% GST (₹1,19,180) left ₹1,13,180 due.
- * Cash is received without GST, so it comes off the amount before GST and the
- * GST on it is never charged: ₹95,000 + GST = ₹1,12,100 due
- * (utils/paymentTaxes.js, `gstNotCharged`).
- *
- * This recounts the cash payments already saved on GST contracts that way.
- * Cash payments that recorded GST on them, and payments by any other method,
- * are left exactly as they are.
- *
- *   npm run migrate:cash-without-gst            # dry run: shows before → after
- *   npm run migrate:cash-without-gst -- --apply # saves
- */
+
 require("dotenv").config();
 const mongoose = require("mongoose");
 const Contract = require("../models/Contract");

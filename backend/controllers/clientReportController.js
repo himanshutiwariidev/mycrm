@@ -17,10 +17,7 @@ const clientService = require("../services/clientService");
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const periodLabelOf = (period) => { const [y, m] = String(period).split("-").map(Number); return `${MONTHS[m - 1]} ${y}`; };
 
-/**
- * POST /api/client-reports/:id/share { message? } — email a monthly report to
- * the client: the file as an attachment, or the link (e.g. a Google Sheet).
- */
+
 exports.shareReport = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Report not found" });
