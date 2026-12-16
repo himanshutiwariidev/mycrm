@@ -19,6 +19,10 @@ function localDayIso({ years = 0 } = {}) {
   return d.toISOString();
 }
 
+function latestPaymentDate(payments = []) {
+  return payments.reduce((latest, p) => (p.paymentDate && (!latest || new Date(p.paymentDate) >= new Date(latest)) ? p.paymentDate : latest), "");
+}
+
 function reverseMapContractToState(contract) {
   return {
     meta: {
@@ -40,6 +44,10 @@ function reverseMapContractToState(contract) {
       // off the due on top of what was received (config/pricing.js).
       gstNotChargedTotal: (contract.payments || []).reduce((sum, p) => sum + (p.gstNotCharged || 0), 0),
       dueDate: keepDate(contract.nextDueDate),
+      // "Received On": the latest payment's date (that's the one it edits —
+      // see updateContract). No payment yet → today, for the first one.
+      paymentDate: keepDate(latestPaymentDate(contract.payments)) || localDayIso(),
+      paymentCount: (contract.payments || []).length,
       // Falls back to the first payment's method for contracts saved before
       // paymentMethod became its own top-level field.
       paymentMethod: contract.paymentMethod || contract.payments?.[0]?.method || "Cash",

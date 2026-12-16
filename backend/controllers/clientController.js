@@ -1183,18 +1183,60 @@ exports.updateContract = async (req, res) => {
     // Bad debt is only changed through its own endpoints; an edit's manual
     // due (see buildContractPayload) still leaves the written-off part out.
     delete updatePayload.badDebt;
-    if (updatePayload.dueAmount !== undefined) {
-      const existing = await Contract.findById(req.params.id).select("badDebt").lean();
-      if (writtenOffOf(existing)) updatePayload.dueAmount = Math.max(Number(updatePayload.dueAmount) - writtenOffOf(existing), 0);
+    // The payments ledger is only changed through the payment endpoints —
+    // except the two edit-form cases below.
+    delete updatePayload.payments;
+    // "Received On" in the edit form: the date of the latest payment.
+    const receivedOn = updatePayload.receivedOn;
+    delete updatePayload.receivedOn;
+    // The amount received on a contract that has no payment yet, recorded as
+    // its first payment — only on the final "Update", never from autosave
+    // (that runs while the amount is still being typed).
+    const firstPayment = updatePayload.firstPayment;
+    delete updatePayload.firstPayment;
+
+    if (receivedOn && !sensibleDate(receivedOn)) {
+      return res.status(400).json({ message: "Enter a valid received-on date" });
     }
 
-    const contract = await Contract.findByIdAndUpdate(req.params.id, updatePayload, {
+    const existing = await Contract.findById(req.params.id).select("badDebt payments.paymentDate gstEnabled gstPercent").lean();
+    if (!existing) {
+      return res.status(404).json({ message: "Contract not found" });
+    }
+    if (updatePayload.dueAmount !== undefined && writtenOffOf(existing)) {
+      updatePayload.dueAmount = Math.max(Number(updatePayload.dueAmount) - writtenOffOf(existing), 0);
+    }
+
+    const existingPayments = existing.payments || [];
+    if (receivedOn && existingPayments.length) {
+      let latest = 0;
+      existingPayments.forEach((p, i) => {
+        if (new Date(p.paymentDate) >= new Date(existingPayments[latest].paymentDate)) latest = i;
+      });
+      updatePayload[`payments.${latest}.paymentDate`] = new Date(receivedOn);
+    }
+
+    let initialPayment = null;
+    if (shouldLogEdit && firstPayment && !existingPayments.length && Number(firstPayment.amount) > 0) {
+      const gstOn = updatePayload.gstEnabled ?? existing.gstEnabled;
+      const gstPct = updatePayload.gstPercent ?? existing.gstPercent;
+      const built = buildPayment({ ...firstPayment, paymentDate: receivedOn || firstPayment.paymentDate }, { contractHasGst: !!gstOn, contractGstPercent: gstPct });
+      if (built.error) return res.status(400).json({ message: `Amount received: ${built.error}` });
+      initialPayment = built.payment;
+    }
+
+    let contract = await Contract.findByIdAndUpdate(req.params.id, updatePayload, {
       new: true,
       runValidators: true,
     });
 
     if (!contract) {
       return res.status(404).json({ message: "Contract not found" });
+    }
+
+    if (initialPayment && !contract.payments.length) {
+      contract.payments.push(initialPayment);
+      contract = await contract.save(); // pre-save works out received / due from the ledger
     }
 
     if (shouldLogEdit) {

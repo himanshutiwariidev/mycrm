@@ -175,6 +175,41 @@ function signature(doc, { acceptance = false, name, signed = false } = {}) {
   }
 }
 
+// Internship offer: the signed signatory block on the left and the intern's
+// ACCEPTANCE box on the right, side by side — stacked, they pushed the end of
+// an ordinary one-page letter onto a second page.
+function signedWithAcceptance(doc, name) {
+  const bh = 100;
+  // Must end above the footer's brand strip (PAGE.h - 128), which sits below
+  // the normal text margin — so the block is placed by hand, not flowed.
+  if (doc.y + 6 + bh > PAGE.h - 136) doc.addPage();
+  doc.moveDown(0.4);
+  const top = doc.y;
+  const bottomMargin = doc.page.margins.bottom;
+  doc.page.margins.bottom = 0;
+  const leftW = 200;
+
+  doc.font("Times-Roman").fontSize(11).fillColor(INK).text("Sincerely,", X, top, { lineBreak: false });
+  doc.text(`For ${COMPANY.name}`, X, top + 14, { lineBreak: false });
+  const lineY = top + 76;
+  drawSignature(doc, X + 6, lineY - 46, 112, 50);
+  doc.moveTo(X, lineY).lineTo(X + 170, lineY).lineWidth(0.6).strokeColor("#999999").stroke();
+  doc.font("Times-Bold").fontSize(10.5).fillColor(INK).text("Authorised Signatory", X, lineY + 4, { lineBreak: false });
+  doc.font("Times-Roman").fontSize(9).fillColor(MUTED).text(`${COMPANY.name} ${COMPANY.unit}`, X, lineY + 18, { width: leftW + 20 });
+
+  const bx = X + leftW + 24;
+  const bw = W - leftW - 24;
+  doc.rect(bx, top, bw, bh).lineWidth(0.6).strokeColor("#bbbbbb").stroke();
+  doc.font("Times-Bold").fontSize(10).fillColor(INK).text("ACCEPTANCE", bx + 12, top + 9, { lineBreak: false });
+  doc.font("Times-Roman").fontSize(10).text(`I, ${name}, accept the terms and conditions mentioned in this letter.`, bx + 12, top + 24, { width: bw - 24 });
+  doc.text("Signature: ____________________", bx + 12, top + bh - 34, { lineBreak: false });
+  doc.text("Date: ____________________", bx + 12, top + bh - 17, { lineBreak: false });
+
+  doc.page.margins.bottom = bottomMargin;
+  doc.x = X;
+  doc.y = top + bh + 6;
+}
+
 // ── Offer Letter (sample-matched executive layout) ────────────────────────
 const OX = 48;
 const OW = PAGE.w - OX * 2;
@@ -428,7 +463,7 @@ function internshipOffer(doc, d) {
   para(doc, `On successful completion of the internship, you will receive an internship certificate. You are expected to follow the company's policies and maintain the confidentiality of all company information during and after the internship.`, { gap: 7, size: 11 });
   if (d.notes) para(doc, d.notes, { gap: 7, size: 11 });
   para(doc, `Please sign and return a copy of this letter as a token of your acceptance${d.acceptBy ? ` on or before **${longDate(d.acceptBy)}**` : ""}. We look forward to working with you.`, { gap: 6, size: 11 });
-  signature(doc, { acceptance: true, name: d.name });
+  signedWithAcceptance(doc, d.name);
 }
 
 function internshipCompletion(doc, d, p) {

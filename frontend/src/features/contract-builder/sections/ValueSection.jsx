@@ -182,12 +182,13 @@ export default function ValueSection({ errors = {}, done }) {
             <MoneyInput id="cb-received" field="amountReceived" value={m.amountReceived} onChange={(e) => setField("amountReceived", e.target.value)} />
           )}
         </Field>
-        {!isEdit && (
-          <Field label="Received On">
-            <DateField value={m.paymentDate} onChange={(value) => setField("paymentDate", value)} placeholder="Payment date" />
-          </Field>
-        )}
-        <Field label="Payment Method" className={isEdit ? "xl:col-span-2" : undefined}>
+        <Field
+          label="Received On"
+          info={isEdit ? (m.paymentCount ? "Changes the date of the latest payment." : "Saved with the amount received as this contract's first payment.") : undefined}
+        >
+          <DateField value={m.paymentDate} onChange={(value) => setField("paymentDate", value)} placeholder="Payment date" />
+        </Field>
+        <Field label="Payment Method">
           <Select
             value={m.paymentMethod}
             onValueChange={(value) => {

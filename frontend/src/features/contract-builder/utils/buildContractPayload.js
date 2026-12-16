@@ -26,6 +26,17 @@ export function buildContractPayload(state) {
   // (backend/utils/paymentTaxes.js, same maths as computeReceivedSplit).
   const received = computeReceivedSplit(state.meta);
 
+  // The amount received as a payment record (new contract, or an edited one
+  // that has no payment yet).
+  const initialPayment = {
+    amount: amountReceived,
+    method: state.meta.paymentMethod || "Other",
+    paymentDate: state.meta.paymentDate || undefined,
+    notes: "Recorded at contract creation",
+    ...(received.gstPercent > 0 ? { gstEnabled: true, gstPercent: received.gstPercent, gstMode: "included" } : {}),
+    ...(received.gstNotCharged > 0 ? { withoutGst: true } : {}),
+  };
+
   return {
     clientId: state.meta.clientId,
     projectName: state.meta.projectName,
@@ -70,14 +81,7 @@ export function buildContractPayload(state) {
     // the system — otherwise Payment Overview would misattribute it.
     ...(isNewContract && amountReceived > 0
       ? {
-          payments: [{
-            amount: amountReceived,
-            method: state.meta.paymentMethod || "Other",
-            paymentDate: state.meta.paymentDate || undefined,
-            notes: "Recorded at contract creation",
-            ...(received.gstPercent > 0 ? { gstEnabled: true, gstPercent: received.gstPercent, gstMode: "included" } : {}),
-            ...(received.gstNotCharged > 0 ? { withoutGst: true } : {}),
-          }],
+          payments: [initialPayment],
         }
       : {}),
     // Editing an existing contract's Amount Received is a direct, free-form
@@ -91,6 +95,14 @@ export function buildContractPayload(state) {
     // cash payments (received.counted includes it) still comes off the due.
     ...(!isNewContract
       ? { receivedAmount: amountReceived, dueAmount: Math.max(Math.round((finalAmount - received.counted) * 100) / 100, 0) }
+      : {}),
+    // "Received On" while editing: the server moves the latest payment to
+    // this date. A contract with no payment yet also sends the amount as its
+    // first payment, which the server records only on the final "Update"
+    // (logEdit), not from autosave.
+    ...(!isNewContract && state.meta.paymentDate ? { receivedOn: state.meta.paymentDate } : {}),
+    ...(!isNewContract && !state.meta.paymentCount && amountReceived > 0
+      ? { firstPayment: { ...initialPayment, notes: "Recorded while editing the contract" } }
       : {}),
   };
 }
