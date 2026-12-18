@@ -8,7 +8,8 @@ const jwt = require("jsonwebtoken");
 const multer = require("multer");
 const asyncHandler = require("../utils/asyncHandler");
 const { createImageUpload, removeFiles } = require("../utils/imageUploads");
-const { createLoginAttendance, logoutAttendance } = require("../services/attendanceService");
+// createLoginAttendance is unused while attendance is switched off (see loginUser).
+const { logoutAttendance } = require("../services/attendanceService");
 
 const userPhotoUpload = createImageUpload({
   dir: path.join(__dirname, "../uploads/user-photos"),
@@ -91,8 +92,13 @@ const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
   sameSite: "strict",
-  maxAge: 24 * 60 * 60 * 1000, // 1 day — matches JWT expiry
+  maxAge: 10 * 365 * 24 * 60 * 60 * 1000, // matches SESSION_TTL
 };
+
+// A login lasts until the user logs out themselves (10 years is "never" in
+// practice). Deliberately not read from JWT_EXPIRES_IN: an old short value
+// there would bring the daily logouts back.
+const SESSION_TTL = "3650d";
 
 // ── bcrypt cost factor ──────────────────────────────────────────────────────
 // 12 rounds is the current OWASP recommendation (up from the previous 10).
@@ -387,13 +393,13 @@ exports.loginUser = asyncHandler(async (req, res) => {
   const token = jwt.sign(
     { id: user._id, role: normalizeRole(user.role) },
     process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || "1d" }
+    { expiresIn: SESSION_TTL }
   );
 
-  // Client-portal logins are not employee clock-ins
-  if (user.role !== "client") {
-    await createLoginAttendance(user._id);
-  }
+  // Attendance is switched off for now: logins no longer start an attendance
+  // session (users stay logged in, so it would never be accurate anyway).
+  // To turn it back on, restore:
+  //   if (user.role !== "client") await createLoginAttendance(user._id);
 
   res.cookie("access_token", token, COOKIE_OPTIONS);
 

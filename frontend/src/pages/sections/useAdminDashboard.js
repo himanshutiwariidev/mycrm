@@ -827,7 +827,8 @@ export default function useAdminDashboard() {
     hr: [
       { id: "hrDashboard", label: "Dashboard", Icon: LayoutDashboard, section: "overview", color: "#7c3aed" },
       { id: "users", label: "Users", Icon: Users, section: "people", color: "#db2777" },
-      { id: "attendance", label: "Attendance", Icon: Clock, section: "people", color: "#d97706" },
+      // Attendance is switched off for now (no longer recorded): greyed out and unclickable.
+      { id: "attendance", label: "Attendance", Icon: Clock, section: "people", color: "#d97706", disabled: true },
       { id: "salary", label: "Salary", Icon: Briefcase, section: "people", color: "#9333ea" },
       { id: "letters", label: "Letters", Icon: FileText, section: "people", color: "#2563eb" },
       { id: "assets", label: "Assets", Icon: Laptop, section: "resources", color: "#7c3aed" },
@@ -863,7 +864,8 @@ export default function useAdminDashboard() {
     { id: "feedback", label: "Client Feedback", Icon: MessageSquareHeart, section: "operations", color: "#f59e0b" },
     // People & HR
     { id: "users", label: "All Users", Icon: Users, section: "people", color: "#db2777" },
-    { id: "attendance", label: "Attendance", Icon: Clock, section: "people", color: "#d97706" },
+    // Attendance is switched off for now (no longer recorded): greyed out and unclickable.
+      { id: "attendance", label: "Attendance", Icon: Clock, section: "people", color: "#d97706", disabled: true },
     { id: "salary", label: "Salary", Icon: Briefcase, section: "people", color: "#9333ea" },
     { id: "letters", label: "Letters", Icon: FileText, section: "people", color: "#2563eb" },
     // Assets & Access

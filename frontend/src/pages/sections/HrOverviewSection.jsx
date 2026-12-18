@@ -221,7 +221,7 @@ export default function HrOverviewSection({ users = [], leaves = [], setTab }) {
           Users,
           "#db2777",
           "#fce7f3",
-          () => setTab(stats.pendingLeaves > 0 ? "attendance" : "users")
+          () => setTab("users") // the Attendance tab is switched off for now
         )}
       </div>
 

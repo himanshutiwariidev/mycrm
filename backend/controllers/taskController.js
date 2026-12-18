@@ -5,6 +5,12 @@ const { PERIOD_RE, WHOLE_CONTRACT, isPeriodic, monthKey, latestAllowedMonth, tar
 const { logActivity } = require("../utils/activityLogger")
 const { hiddenClientIds, isHiddenClient } = require("../middleware/clientOwnership")
 
+// A contract task whose contract was deleted (before deleteContract removed
+// its tasks) has contractId set but populated to null. Drop those: shown,
+// they'd look like manually-created tasks.
+const orphaned = (t) => t.contractId === null
+const withoutOrphans = (tasks) => tasks.filter((t) => !orphaned(t))
+
 // The branch manager never sees tasks of the super admin's own clients.
 const visibleTask = async (user, task) => task && !(await isHiddenClient(user, task.clientId))
 
@@ -35,7 +41,7 @@ exports.getTask = async (req,res)=>{
         .populate("clientId", "clientName companyName")
         .populate("contractId", "projectName contractNumber contractStartDate validUntil timeline createdAt")
         .sort({ createdAt: -1 });
-        res.json(task);
+        res.json(withoutOrphans(task));
     }catch(error){
         res.status(500).json({error:error.message})
     }
@@ -46,7 +52,7 @@ exports.getMyTasks = async(req,res)=>{
        const task = await Task.find({assignedTo:req.user.id})
        .populate("clientId", "clientName companyName")
        .populate("contractId", "projectName contractNumber contractStartDate validUntil timeline createdAt");
-       res.json(task);
+       res.json(withoutOrphans(task));
     }catch(error){
         res.status(500).json({error:error.message})
     }

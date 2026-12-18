@@ -1298,6 +1298,9 @@ exports.deleteContract = async (req, res) => {
       return res.status(404).json({ message: "Contract not found" });
     }
 
+    // Its auto-generated tasks go with it; left behind they lose their
+    // contract link and show up as "Manual" tasks on the Tasks page.
+    await Task.deleteMany({ contractId: contract._id });
 
     if (contract.renewedFromContractId) {
       await Contract.findByIdAndUpdate(contract.renewedFromContractId, { renewalStatus: "Upcoming" });
