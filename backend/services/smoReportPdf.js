@@ -550,7 +550,7 @@ function bubbleKeys(report, count) {
 }
 
 /** A phone showing a little analytics feed — the centre of the cover art. */
-function phone(doc, F, cx, cy, w, h) {
+function phone(doc, F, cx, cy, w, h, hero = { label: "Growth", value: "" }) {
   const x = cx - w / 2;
   const y = cy - h / 2;
   glow(doc, cx, cy + h * 0.05, w * 1.25, DARK.glowBlue, 0.2);
@@ -585,8 +585,9 @@ function phone(doc, F, cx, cy, w, h) {
   const ch = sh * 0.34;
   doc.roundedRect(ix, yy, iw, ch, 12).fill("#FFFFFF");
   doc.save().lineWidth(0.8).strokeColor("#E2E8F0").roundedRect(ix, yy, iw, ch, 12).stroke().restore();
-  T(doc, F.semibold, 8.5, "#64748B", "REACH", ix + 10, yy + 16);
-  T(doc, F.semibold, 15, "#0F172A", "+128%", ix + 10, yy + 34);
+  T(doc, F.semibold, 8.5, "#64748B", String(hero.label).toUpperCase(), ix + 10, yy + 16, { maxW: iw - 20 });
+  if (hero.value) T(doc, F.semibold, shrinkToFit(doc, hero.value, F.semibold, 15, iw - 20, 9), "#0F172A", hero.value, ix + 10, yy + 34, { maxW: iw - 20 });
+  else { doc.roundedRect(ix + 10, yy + 24, iw * 0.45, 9, 4.5).fill("#CBD5E1"); }
   const pts = [0.78, 0.7, 0.74, 0.55, 0.6, 0.38, 0.3, 0.12].map((v, i, a) => [ix + 10 + (i * (iw - 20)) / (a.length - 1), yy + 40 + v * (ch - 52)]);
   const area = doc.linearGradient(0, yy + 40, 0, yy + ch);
   area.stop(0, "#22A55B", 0.28).stop(1, "#22A55B", 0);
@@ -625,7 +626,10 @@ function phone(doc, F, cx, cy, w, h) {
  * The cover / thank-you art: a phone (optional) with app bubbles floating
  * around it, joined to it by faint dashed lines, plus sparkles.
  */
-function socialScene(doc, F, report, cx, cy, { phoneSize = [176, 352], orbit, withPhone = true, opacity = 1 } = {}) {
+function socialScene(doc, F, report, cx, cy, { phoneSize = [176, 352], orbit, withPhone = true, opacity = 1, hero } = {}) {
+  orbitRing(doc, cx, cy, 250, 250, 0.12);
+  orbitRing(doc, cx, cy, 180, 180, 0.1, true);
+  orbitRing(doc, cx, cy, 320, 300, 0.07, true);
   const spots = orbit || [
     [-205, -150, 34], [-238, 18, 27], [-192, 168, 31], [-96, -238, 22], [70, -250, 27],
     [196, -168, 33], [236, -18, 37], [206, 140, 28], [118, 236, 23], [-62, 252, 25],
@@ -637,7 +641,7 @@ function socialScene(doc, F, report, cx, cy, { phoneSize = [176, 352], orbit, wi
     doc.moveTo(cx + dx * 0.42, cy + dy * 0.42).quadraticCurveTo(cx + dx * 0.8, cy + dy * 0.55, cx + dx, cy + dy).stroke();
   });
   doc.undash().restore();
-  if (withPhone) phone(doc, F, cx, cy, phoneSize[0], phoneSize[1]);
+  if (withPhone) phone(doc, F, cx, cy, phoneSize[0], phoneSize[1], hero);
   spots.forEach(([dx, dy, r], i) => bubble(doc, F, keys[i], cx + dx, cy + dy, r, { opacity }));
   [[-150, -95, 7], [150, -235, 6], [255, 80, 8], [-250, 100, 6], [30, 290, 5], [-170, 270, 7], [110, -120, 5]].forEach(([dx, dy, s], i) =>
     sparkle(doc, cx + dx, cy + dy, s, i % 3 === 0 ? DARK.orange : "#FFFFFF", 0.8 * opacity));
@@ -652,12 +656,81 @@ function bbmPill(doc, x, y, logoW) {
   doc.image(doc.bbm, x + 18, y + 12, { width: logoW });
 }
 
+/** A soft field of dots (decoration). */
+function dotGrid(doc, x, y, cols, rows, gap, color = "#FFFFFF", opacity = 0.14) {
+  doc.save().fillColor(color).fillOpacity(opacity);
+  for (let i = 0; i < cols; i += 1) for (let j = 0; j < rows; j += 1) doc.circle(x + i * gap, y + j * gap, 1.3).fill();
+  doc.restore();
+}
+
+/** Thin ellipse "orbit" lines that the app bubbles sit on. */
+function orbitRing(doc, cx, cy, rx, ry, opacity = 0.14, dashed = false) {
+  doc.save().lineWidth(1).strokeColor("#9DB7D5").strokeOpacity(opacity);
+  if (dashed) doc.dash(2, { space: 6 });
+  doc.ellipse(cx, cy, rx, ry).stroke();
+  if (dashed) doc.undash();
+  doc.restore();
+}
+
+/** Translucent wave bands along the bottom of a dark page. */
+function bottomWaves(doc) {
+  [[600, "#2E6DA4", 0.12], [640, "#F7931E", 0.06], [668, "#2E6DA4", 0.1]].forEach(([y, c, o], i) => {
+    doc.save().fillColor(c).fillOpacity(o);
+    doc.moveTo(0, y)
+      .bezierCurveTo(W * 0.25, y - 50 + i * 20, W * 0.45, y + 50, W * 0.7, y + 8)
+      .bezierCurveTo(W * 0.85, y - 18, W * 0.95, y - 10, W, y - 30 + i * 12)
+      .lineTo(W, H).lineTo(0, H).closePath().fill();
+    doc.restore();
+  });
+}
+
+/** Headline numbers to decorate the art with: highlights first, then platform metrics. */
+function artStats(report) {
+  const out = filled(report.highlights).map((m) => ({ label: m.label, value: m.value, change: m.change }));
+  (report.platforms || []).forEach((p) =>
+    filled(p.metrics).forEach((m) => out.push({ label: `${platformMeta(p).name} ${m.label}`, value: m.value, change: m.change, key: p.key })));
+  return out;
+}
+
+/** A floating white "notification" card: icon bubble + label + value (+ change). */
+function statCard(doc, F, x, y, w, stat, iconKey) {
+  const h = 58;
+  doc.save().fillColor("#000000").fillOpacity(0.3).roundedRect(x + 3, y + 8, w, h, 16).fill().restore();
+  fillBox(doc, x, y, w, h, 16, "#FFFFFF");
+  const ic = BUBBLES[iconKey] || BUBBLES.chart;
+  const bx = x + 29;
+  const by = y + h / 2;
+  if (Array.isArray(ic.bg)) {
+    const g = doc.linearGradient(bx - 17, by + 17, bx + 17, by - 17);
+    ic.bg.forEach((c, i) => g.stop(i / (ic.bg.length - 1), c));
+    doc.circle(bx, by, 17).fill(g);
+  } else doc.circle(bx, by, 17).fill(ic.bg);
+  ic.draw(doc, F, bx, by, 17);
+  const tx = x + 56;
+  const tw = w - 56 - 12;
+  T(doc, F.semibold, 9, "#94A3B8", String(stat.label).toUpperCase(), tx, y + 23, { maxW: tw });
+  const vs = shrinkToFit(doc, stat.value, F.semibold, 17, tw, 10);
+  const vw = T(doc, F.semibold, vs, "#0F172A", stat.value, tx, y + 44, { maxW: tw });
+  if (stat.change && vw + 8 < tw) {
+    doc.font(F.semibold).fontSize(10);
+    const cw = doc.widthOfString(stat.change) + 12;
+    // Only when the whole change tag fits; a cut "+1…" looks broken.
+    if (vw + 8 + cw <= tw) {
+      fillBox(doc, tx + vw + 8, y + 31, cw, 17, 8.5, "#E8F7EE");
+      T(doc, F.semibold, 10, "#15803D", stat.change, tx + vw + 8 + cw / 2, y + 43.5, { align: "center", maxW: cw - 8 });
+    }
+  }
+}
+
 // ── 0. Cover ─────────────────────────────────────────────────────────────────
 function coverPage(doc, F, report, getImg) {
   doc.addPage({ size: [W, H], margin: 0 });
   darkBackground(doc);
   glow(doc, 960, 360, 430, DARK.glowBlue, 0.12);
   glow(doc, 180, 640, 260, DARK.orange, 0.05);
+  bottomWaves(doc);
+  dotGrid(doc, 560, 96, 8, 5, 14);
+  dotGrid(doc, 1130, 600, 7, 5, 14, "#FFFFFF", 0.1);
   doc.rect(0, 0, W, 6).fill(DARK.orange);
   doc.rect(0, 0, 160, 6).fill(DARK.green);
 
@@ -731,7 +804,11 @@ function coverPage(doc, F, report, getImg) {
   T(doc, F.regular, 12, "#64748B", "by Bharat BizMart", M + 172, cy + 84);
 
   // Art.
-  socialScene(doc, F, report, 965, 372);
+  const stats = artStats(report);
+  socialScene(doc, F, report, 965, 372, { hero: stats[2] || stats[0] });
+  // Floating cards over the phone's edges, with the report's real numbers.
+  if (stats[0]) statCard(doc, F, 772, 338, 178, stats[0], stats[0].key || "chart");
+  if (stats[1]) statCard(doc, F, 960, 418, 182, stats[1], stats[1].key || "like");
 
   T(doc, F.regular, 11, DARK.faint, COMPANY.website, R, 690, { align: "right" });
 }
@@ -947,6 +1024,9 @@ function thankYouPage(doc, F, report, page) {
   darkBackground(doc);
   glow(doc, 300, 600, 380, DARK.glowBlue, 0.1);
   glow(doc, 1000, 120, 300, DARK.orange, 0.05);
+  bottomWaves(doc);
+  dotGrid(doc, 560, 120, 9, 6, 14);
+  orbitRing(doc, 380, 560, 360, 120, 0.08, true);
   doc.rect(0, 0, W, 6).fill(DARK.orange);
   doc.rect(0, 0, 160, 6).fill(DARK.green);
   T(doc, F.medium, 12, DARK.muted, `${report.clientName}  /  ${periodMonth(report)}`.toUpperCase(), M, 46.2, { maxW: 560 });
@@ -971,9 +1051,13 @@ function thankYouPage(doc, F, report, page) {
   }
   doc.stroke().undash().restore();
   path.forEach(([x, y, r], k) => bubble(doc, F, keys[k], x, y, r));
-  [[120, 430, 7], [282, 610, 6], [436, 440, 8], [600, 452, 6], [700, 540, 7]].forEach(([x, y, s2], k) =>
+  [[120, 460, 7], [282, 620, 6], [470, 470, 8], [720, 470, 6], [700, 560, 7]].forEach(([x, y, s2], k) =>
     sparkle(doc, x, y, s2, k % 2 ? "#FFFFFF" : DARK.orange, 0.8));
   bbmPill(doc, M, 396, 150);
+  // Notification-style cards with the month's headline numbers.
+  const tyStats = artStats(report);
+  if (tyStats[0]) statCard(doc, F, 290, 388, 200, tyStats[0], tyStats[0].key || "like");
+  if (tyStats[1]) statCard(doc, F, 510, 400, 196, tyStats[1], tyStats[1].key || "comment");
 
   // Contact card.
   const x = 746;
