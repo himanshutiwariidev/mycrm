@@ -9,7 +9,7 @@ import * as LucideIcons from "lucide-react";
 import { Package } from "lucide-react";
 import {
   FaFacebook, FaInstagram, FaLinkedin, FaYoutube, FaXTwitter, FaGoogle,
-  FaShopify, FaWhatsapp, FaWordpress,
+  FaShopify, FaWhatsapp, FaWordpress, FaPinterest, FaQuora,
 } from "react-icons/fa6";
 import { SiGoogleads, SiMeta, SiWix, SiThreads } from "react-icons/si";
 import { SERVICE_CATEGORIES, getCategoryMeta } from "../features/contract-builder/config/serviceCategories";
@@ -28,6 +28,8 @@ const PLATFORM_VISUALS = [
   { id: "instagram", label: "Instagram", Icon: FaInstagram, bg: "linear-gradient(135deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)", match: /instagram/i },
   { id: "linkedin", label: "LinkedIn", Icon: FaLinkedin, bg: "#0A66C2", match: /linkedin/i },
   { id: "youtube", label: "YouTube", Icon: FaYoutube, bg: "#FF0000", match: /youtube/i },
+  { id: "pinterest", label: "Pinterest", Icon: FaPinterest, bg: "#E60023", match: /pinterest/i },
+  { id: "quora", label: "Quora", Icon: FaQuora, bg: "#B92B27", match: /quora/i },
   { id: "threads", label: "Threads", Icon: SiThreads, bg: "#000000", match: /threads/i },
   { id: "twitter", label: "X (Twitter)", Icon: FaXTwitter, bg: "#000000", match: /\btwitter\b|\bx\s*ads?\b/i },
   { id: "whatsapp", label: "WhatsApp", Icon: FaWhatsapp, bg: "#25D366", match: /whatsapp/i },

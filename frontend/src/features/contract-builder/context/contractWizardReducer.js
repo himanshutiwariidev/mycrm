@@ -2,7 +2,7 @@ import { getFieldDefaultValue } from "../config/fieldDefinitions";
 import { COMMON_FIELDS } from "../config/commonFields";
 import { getLeafConfig } from "../utils/configLookup";
 import { computePricingSummary } from "../config/pricing";
-import { getSharedFields, getActiveLinkSource, pickSharedValues } from "../utils/contentSharing";
+import { getSharedFields, getActiveLinkSource, pickSharedValues, fitSharedValues } from "../utils/contentSharing";
 
 export const ACTIONS = {
   HYDRATE_FROM_SERVER: "HYDRATE_FROM_SERVER",
@@ -263,7 +263,7 @@ export function contractWizardReducer(state, action) {
             }
             // Mirror the source's edit into every platform linked to it.
             if (isSharedField && sel.linkedFrom === path) {
-              return { ...sel, values: { ...sel.values, [fieldName]: value } };
+              return { ...sel, values: { ...sel.values, ...fitSharedValues(categoryId, sel.path, { ...pickSharedValues(sel.values, getSharedFields(categoryId, path)), [fieldName]: value }) } };
             }
             return sel;
           }),
@@ -290,7 +290,7 @@ export function contractWizardReducer(state, action) {
         if (!source || getActiveLinkSource(selections, source)) return cat;
         if (selections.some((s) => s.linkedFrom === targetPath)) return cat;
 
-        const mirrored = pickSharedValues(source.values, sharedFields);
+        const mirrored = fitSharedValues(categoryId, targetPath, pickSharedValues(source.values, sharedFields));
         const existing = selections.find((s) => s.path === targetPath);
         changed = true;
         if (existing) {

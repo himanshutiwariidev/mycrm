@@ -19,6 +19,9 @@ const STANDARD_SOCIAL_SERVICES = [
   "Go Live",
 ];
 
+// Facebook, Instagram, LinkedIn and Threads also offer carousel posts.
+const CAROUSEL_SOCIAL_SERVICES = [...STANDARD_SOCIAL_SERVICES, "Carousel Posts"];
+
 const YOUTUBE_SERVICES = [
   "Shorts",
   "Reels Upload as Shorts",
@@ -65,10 +68,12 @@ export const socialMediaConfig = {
   description: "Platform-wise content creatives and video production.",
   kind: "tab-tree",
   groups: [
-    { id: "facebook", label: "Facebook", kind: "leaf-group", items: [buildPlatformPackage("Facebook", STANDARD_SOCIAL_SERVICES, 1500, "standard")] },
-    { id: "instagram", label: "Instagram", kind: "leaf-group", items: [buildPlatformPackage("Instagram", STANDARD_SOCIAL_SERVICES, 1500, "standard")] },
-    { id: "linkedin", label: "LinkedIn", kind: "leaf-group", items: [buildPlatformPackage("LinkedIn", STANDARD_SOCIAL_SERVICES, 1500, "standard")] },
-    { id: "threads", label: "Threads", kind: "leaf-group", items: [buildPlatformPackage("Threads", STANDARD_SOCIAL_SERVICES, 1500, "standard")] },
+    { id: "facebook", label: "Facebook", kind: "leaf-group", items: [buildPlatformPackage("Facebook", CAROUSEL_SOCIAL_SERVICES, 1500, "standard")] },
+    { id: "instagram", label: "Instagram", kind: "leaf-group", items: [buildPlatformPackage("Instagram", CAROUSEL_SOCIAL_SERVICES, 1500, "standard")] },
+    { id: "linkedin", label: "LinkedIn", kind: "leaf-group", items: [buildPlatformPackage("LinkedIn", CAROUSEL_SOCIAL_SERVICES, 1500, "standard")] },
+    { id: "pinterest", label: "Pinterest", kind: "leaf-group", items: [buildPlatformPackage("Pinterest", STANDARD_SOCIAL_SERVICES, 1500, "standard")] },
+    { id: "quora", label: "Quora", kind: "leaf-group", items: [buildPlatformPackage("Quora", STANDARD_SOCIAL_SERVICES, 1500, "standard")] },
+    { id: "threads", label: "Threads", kind: "leaf-group", items: [buildPlatformPackage("Threads", CAROUSEL_SOCIAL_SERVICES, 1500, "standard")] },
     { id: "other", label: "Other", kind: "leaf-group", items: [buildPlatformPackage("Other", STANDARD_SOCIAL_SERVICES, 1500, "standard")] },
     // YouTube has its own deliverable list (Shorts, long videos, ...), so it
     // sits alone in its share group and never offers/receives shared content.

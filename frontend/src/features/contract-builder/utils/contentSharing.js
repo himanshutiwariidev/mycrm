@@ -48,6 +48,26 @@ export function pickSharedValues(values = {}, fields = []) {
   return picked;
 }
 
+/**
+ * Shared values cut down to what `path` itself offers: platforms in one share
+ * group can differ slightly (only some have "Carousel Posts"),
+ * and a platform must never get a deliverable that isn't in its own list.
+ */
+export function fitSharedValues(categoryId, path, values = {}) {
+  const fields = getLeafConfig(categoryId, path)?.fields || [];
+  const out = { ...values };
+  fields.forEach((f) => {
+    if (!Array.isArray(f.options) || !Array.isArray(out[f.name])) return;
+    const allowed = new Set(f.options.map((o) => o.value));
+    out[f.name] = out[f.name].filter((v) => allowed.has(v));
+    const qty = fields.find((q) => q.sourceField === f.name);
+    if (qty && out[qty.name] && typeof out[qty.name] === "object") {
+      out[qty.name] = Object.fromEntries(Object.entries(out[qty.name]).filter(([k]) => allowed.has(k)));
+    }
+  });
+  return out;
+}
+
 function hasValue(v) {
   if (Array.isArray(v)) return v.length > 0;
   if (v && typeof v === "object") return Object.keys(v).length > 0;
