@@ -48,10 +48,15 @@ export default function AddMeetingModal({ onClose, onAdded, salesPeople }) {
   const soon = Math.abs(new Date(form.date).getTime() - Date.now()) < 3 * 3600e3;
   const canStartNow = goesMyself && form.mode === "in-person" && soon;
   const modeMeta = MEETING_MODES[form.mode];
+  // A fresh meeting with a new client, starting right now: only the company
+  // name is asked here — the rest when the meeting ends (SalesVisitsSection).
+  const quick = isNew && canStartNow && startNow;
 
   const submit = async () => {
-    if (isNew) {
-      if (!newClient.clientName.trim()) { setError("Enter the client's name"); return; }
+    if (quick) {
+      if (!newClient.companyName.trim()) { setError("Enter the company name"); return; }
+    } else if (isNew) {
+      if (!newClient.clientName.trim() && !newClient.companyName.trim()) { setError("Enter the client's name or company"); return; }
       if (newClient.phone.trim() && newClient.phone.replace(/\D/g, "").length < 10) { setError("Enter a valid phone number, or leave it empty"); return; }
     } else if (!clientId) { setError("Choose the client"); return; }
     if (!form.date) { setError("Pick the meeting date and time"); return; }
@@ -59,7 +64,7 @@ export default function AddMeetingModal({ onClose, onAdded, salesPeople }) {
     setError("");
     try {
       const { data } = await createOwnMeeting({
-        ...(isNew ? { newClient } : { clientId }),
+        ...(quick ? { newClient: { companyName: newClient.companyName } } : isNew ? { newClient } : { clientId }),
         date: new Date(form.date).toISOString(),
         mode: form.mode,
         location: form.location,
@@ -117,13 +122,18 @@ export default function AddMeetingModal({ onClose, onAdded, salesPeople }) {
               {choices.map((c) => <option key={c._id} value={c._id}>{label(c)}</option>)}
             </select>
           </Field>
+        ) : quick ? (
+          <Field label="Company name" required span2>
+            <input className="tc-input" value={newClient.companyName} onChange={setN("companyName")} placeholder="Business you're meeting" maxLength={200} autoFocus data-new-client-company />
+            <span className="tc-field-hint">That's all for now — you'll add the contact details and the result when you end the meeting.</span>
+          </Field>
         ) : (
           <>
-            <Field label="Client name" required>
+            <Field label="Client name">
               <input className="tc-input" value={newClient.clientName} onChange={setN("clientName")} placeholder="Person you're meeting" maxLength={120} data-new-client-name />
             </Field>
             <Field label="Company">
-              <input className="tc-input" value={newClient.companyName} onChange={setN("companyName")} placeholder="Business name" maxLength={200} />
+              <input className="tc-input" value={newClient.companyName} onChange={setN("companyName")} placeholder="Business name" maxLength={200} data-new-client-company />
             </Field>
             <Field label="Phone">
               <input className="tc-input" type="tel" value={newClient.phone} onChange={setN("phone")} placeholder="Optional — 10-digit mobile" maxLength={20} data-new-client-phone />
@@ -143,6 +153,7 @@ export default function AddMeetingModal({ onClose, onAdded, salesPeople }) {
           </>
         )}
 
+        {!quick && (<>
         <Field label="Date & time" required>
           <input className="tc-input" type="datetime-local" value={form.date} onChange={setF("date")} />
           <div className="tc-quick">
@@ -164,6 +175,7 @@ export default function AddMeetingModal({ onClose, onAdded, salesPeople }) {
         <Field label="Agenda" span2>
           <input className="tc-input" value={form.agenda} onChange={setF("agenda")} placeholder="e.g. Website + SEO requirement" maxLength={1000} />
         </Field>
+        </>)}
       </div>
 
       {canStartNow && (

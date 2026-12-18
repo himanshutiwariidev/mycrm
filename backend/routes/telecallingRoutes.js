@@ -26,7 +26,8 @@ router.get("/sales-people", requireRole("salesmanager", "admin"), c.salesPeople)
 router.get("/meetings/assigned", requireRole("sales", "salesmanager", "manager"), c.assignedMeetings);
 // …and meetings they add themselves (e.g. found on the spot)
 router.post("/meetings", requireRole("sales", "salesmanager", "manager"), c.createOwnMeeting);
-router.put("/meetings/:id/status", requireRole("sales", "salesmanager", "admin"), c.updateMeetingStatus);
+// (a telecaller can only reschedule the meetings they booked — checked in the controller)
+router.put("/meetings/:id/status", requireRole("sales", "salesmanager", "admin", "telecaller"), c.updateMeetingStatus);
 
 // 🧭 Sales manager — every client meeting; gives booked meetings to a sales person
 // (telecallers book them unassigned)

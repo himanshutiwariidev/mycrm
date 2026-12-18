@@ -73,10 +73,17 @@ exports.getSalesDashboard = async (req, res) => {
     if (scope.error) return res.status(404).json({ message: scope.error });
     const now = new Date();
     const today = startOfDay(now);
+    // Optional ?from=&to= (the dashboard's date filter). Absent = all time,
+    // exactly as before.
+    const range = rangeOf(req.query);
+    if (range?.error) return res.status(400).json({ message: range.error });
+    const inRange = (date) => !range || (date && new Date(date) >= range.from && new Date(date) <= range.to);
 
-    const clients = await Client.find(scope.filter).select("_id status").lean();
+    const allClients = await Client.find(scope.filter).select("_id status createdAt").lean();
+    // Status / counts: the clients added in the period (all of them without one).
+    const clients = allClients.filter((c) => inRange(c.createdAt));
     const clientStatus = clients.reduce((acc, c) => { acc[c.status || "open"] = (acc[c.status || "open"] || 0) + 1; return acc; }, {});
-    const clientIds = clients.map((c) => c._id);
+    const clientIds = allClients.map((c) => c._id);
 
     const contracts = await Contract.find({ clientId: { $in: clientIds } })
       .populate({ path: "clientId", select: "clientName companyName salesPerson", ...(scope.team ? { populate: { path: "salesPerson", select: "name" } } : {}) })
@@ -87,7 +94,7 @@ exports.getSalesDashboard = async (req, res) => {
 
     // ── Renewals ──────────────────────────────────────────────────────────
     const renewals = liveContracts
-      .filter((c) => !c.isOneTime && c.validUntil && c.renewalStatus !== "Completed")
+      .filter((c) => !c.isOneTime && c.validUntil && !["Completed", "Closed"].includes(c.renewalStatus) && inRange(c.validUntil))
       .map((c) => {
         const renewalDay = startOfDay(new Date(c.validUntil));
         const daysLeft = Math.round((renewalDay - today) / ONE_DAY_MS);
@@ -114,7 +121,7 @@ exports.getSalesDashboard = async (req, res) => {
         const balance = Math.max(round2((c.projectAmount || 0) - counted - writtenOffOf(c)), 0);
         return { c, received, balance };
       })
-      .filter(({ balance }) => balance > 0)
+      .filter(({ c, balance }) => balance > 0 && (!range || inRange(c.nextDueDate)))
       .map(({ c, received, balance }) => {
         let status = "No Due Date";
         if (c.nextDueDate) {
@@ -141,7 +148,7 @@ exports.getSalesDashboard = async (req, res) => {
     // Only contracts still in force: not expired, and not superseded by a
     // renewal (the renewal contract carries the deliverables from there).
     const deliveryContracts = liveContracts.filter(
-      (c) => c.contractStatus !== "expired" && c.renewalStatus !== "Completed" && (c.deliverables || []).length
+      (c) => c.contractStatus !== "expired" && !["Completed", "Closed"].includes(c.renewalStatus) && (c.deliverables || []).length && inRange(c.createdAt)
     );
 
     const tasks = await Task.find({ contractId: { $in: deliveryContracts.map((c) => c._id) } })
@@ -197,10 +204,11 @@ exports.getSalesDashboard = async (req, res) => {
 
     // ── Summary ───────────────────────────────────────────────────────────
     const activeContracts = liveContracts.filter(
-      (c) => c.contractStatus !== "expired" && c.renewalStatus !== "Completed" &&
+      (c) => c.contractStatus !== "expired" && !["Completed", "Closed"].includes(c.renewalStatus) &&
         (!c.validUntil || startOfDay(new Date(c.validUntil)) >= today)
     ).length;
-    const renewalsSoon = renewals.filter((r) => r.status !== "Upcoming");
+    // With a period: every renewal falling in it.
+    const renewalsSoon = range ? renewals : renewals.filter((r) => r.status !== "Upcoming");
     const deliverableItems = deliverables.flatMap((d) => d.items);
 
     // Last 6 months: contract value booked and money collected, per month (for the charts).
@@ -216,8 +224,30 @@ exports.getSalesDashboard = async (req, res) => {
     });
     const trend = months.map((m) => ({ ...m, booked: round2(m.booked), collected: round2(m.collected) }));
 
+    // The chosen period's booked / collected, and the same length just before it.
+    let period;
+    if (range) {
+      const span = range.to - range.from;
+      const prevFrom = new Date(range.from.getTime() - span - 1);
+      const prevTo = new Date(range.from.getTime() - 1);
+      const sumFor = (from, to) => {
+        const within = (d) => d && new Date(d) >= from && new Date(d) <= to;
+        let booked = 0;
+        let collected = 0;
+        liveContracts.forEach((c) => {
+          if (within(c.createdAt)) booked += c.projectAmount || 0;
+          (c.payments || []).forEach((p) => { if (within(p.paymentDate)) collected += collectedOf(p); });
+        });
+        return { booked: round2(booked), collected: round2(collected) };
+      };
+      const cur = sumFor(range.from, range.to);
+      const prev = sumFor(prevFrom, prevTo);
+      period = { from: range.from, to: range.to, ...cur, prevBooked: prev.booked, prevCollected: prev.collected };
+    }
+
     return res.json({
       trend,
+      ...(period ? { period } : {}),
       clientStatus,
       summary: {
         totalClients: clients.length,
@@ -241,6 +271,17 @@ exports.getSalesDashboard = async (req, res) => {
     return res.status(500).json({ message: error.message || "Failed to load sales dashboard" });
   }
 };
+
+/** ?from=&to= on the sales dashboard: { from, to }, null when not given, or { error }. */
+function rangeOf(query) {
+  if (!query.from && !query.to) return null;
+  const from = query.from ? new Date(query.from) : null;
+  const to = query.to ? new Date(query.to) : null;
+  if (!from || !to || Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) {
+    return { error: "Choose a valid date range" };
+  }
+  return { from, to };
+}
 
 /** This month by default; ?from=&to= (dates) for another period. */
 function periodOf(query) {

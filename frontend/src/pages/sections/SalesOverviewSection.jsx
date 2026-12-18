@@ -5,6 +5,7 @@ import {
   CheckCircle2, Inbox, RotateCcw, ArrowUpRight, AlertTriangle,
 } from "lucide-react";
 import { getSalesDashboard } from "../../services/clientApi";
+import DateRangePicker, { computeRangeForPreset } from "../../components/DateRangePicker";
 import { SalesPersonTop } from "./SalesDashTop";
 import { ChartBox, ChartRow, Donut, GroupedBars } from "../../components/PanelCharts";
 
@@ -31,8 +32,9 @@ function progressText(item) {
 }
 
 // ─── Renewals ─────────────────────────────────────────────────────────────
-function RenewalsCard({ renewals, soonDays, openClient, renew }) {
-  const [range, setRange] = useState("soon");
+function RenewalsCard({ renewals, soonDays, openClient, renew, filtered }) {
+  // With the dashboard's date filter on, the list already is that period's renewals.
+  const [range, setRange] = useState(filtered ? "all" : "soon");
   const soon = renewals.filter((r) => r.status !== "Upcoming");
   const rows = range === "soon" ? soon : renewals;
 
@@ -322,25 +324,47 @@ function OwnerTag({ name }) {
  * A sales person's own book. A sales manager passes `salesPersonId` (one
  * person, or "" for the whole team) plus a heading.
  */
+// Wording for the cards when a period is chosen.
+const PERIOD_COPY = {
+  today: { label: "Today", compare: "from yesterday" },
+  yesterday: { label: "Yesterday", compare: "from the day before" },
+  last7: { label: "Last 7 Days", compare: "vs previous 7 days" },
+  last30: { label: "Last 30 Days", compare: "vs previous 30 days" },
+  thisMonth: { label: "This Month", compare: "vs previous period" },
+  lastMonth: { label: "Last Month", compare: "from the month before" },
+  thisYear: { label: "This Year", compare: "vs previous period" },
+};
+function periodCopy(range) {
+  if (PERIOD_COPY[range.presetKey]) return PERIOD_COPY[range.presetKey];
+  const f = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return { label: `${f(range.start)} – ${f(range.end)}`, compare: "vs previous period" };
+}
+
 export default function SalesOverviewSection({ salesPersonId, title, subtitle } = {}) {
   const managerView = salesPersonId !== undefined;
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Date filter: "All time" (default) shows everything open on the book, as before.
+  const [range, setRange] = useState(() => ({ ...computeRangeForPreset("thisMonth"), presetKey: "all" }));
+  const filtered = range.presetKey !== "all";
+  const from = filtered ? new Date(range.start).toISOString() : "";
+  const to = filtered ? new Date(range.end).toISOString() : "";
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const response = await getSalesDashboard(salesPersonId ? { salesPerson: salesPersonId } : undefined);
+      const params = { ...(salesPersonId ? { salesPerson: salesPersonId } : {}), ...(from ? { from, to } : {}) };
+      const response = await getSalesDashboard(Object.keys(params).length ? params : undefined);
       setData(response.data);
     } catch (err) {
       setError(err.response?.data?.message || "Couldn't load the dashboard");
     } finally {
       setLoading(false);
     }
-  }, [salesPersonId]);
+  }, [salesPersonId, from, to]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -369,9 +393,11 @@ export default function SalesOverviewSection({ salesPersonId, title, subtitle } 
             onRefresh={load}
             loading={loading}
             showTarget={!managerView}
+            filter={<DateRangePicker value={range} onChange={setRange} allLabel="All Time" />}
+            period={filtered ? periodCopy(range) : null}
           />
 
-          <RenewalsCard renewals={data.renewals} soonDays={s.renewalSoonDays} openClient={openClient} renew={renew} />
+          <RenewalsCard key={filtered ? "period" : "all"} filtered={filtered} renewals={data.renewals} soonDays={s.renewalSoonDays} openClient={openClient} renew={renew} />
           <BalanceDueCard balanceDue={data.balanceDue} total={s.totalBalanceDue} overdueCount={s.overdueBalanceCount} openClient={openClient} />
           <DeliverablesCard contracts={data.deliverables} openClient={openClient} />
         </>

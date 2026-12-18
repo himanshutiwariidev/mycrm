@@ -116,10 +116,19 @@ const ContractSchema = new mongoose.Schema(
     // as the renewal amount — this field is only the lifecycle status on top
     // of that: auto-derived as Upcoming/Overdue from validUntil vs today
     // unless an admin has explicitly marked it Completed (renewed).
+    // "Closed": the client isn't renewing (a recurring contract that ended
+    // there) — it stops showing as a renewal due. Can be reopened.
     renewalStatus: {
       type: String,
-      enum: ["Upcoming", "Overdue", "Completed"],
+      enum: ["Upcoming", "Overdue", "Completed", "Closed"],
       default: "Upcoming",
+    },
+    // Who closed the case, when, and why (renewalStatus "Closed").
+    renewalClosed: {
+      at: { type: Date },
+      by: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      byName: { type: String, trim: true },
+      reason: { type: String, trim: true, maxlength: 500 },
     },
     // Set on the NEW contract when it was created via "Renew Contract" (picking
     // an existing contract as a starting template) — the OLD contract this one

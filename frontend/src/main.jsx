@@ -20,6 +20,15 @@ document.addEventListener(
   { passive: true, capture: true }
 )
 
+// Installable app: the service worker (public/sw.js) only shows an offline
+// page when there's no internet — nothing is cached. Production builds only,
+// so it never gets in the way of the dev server.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {})
+  })
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

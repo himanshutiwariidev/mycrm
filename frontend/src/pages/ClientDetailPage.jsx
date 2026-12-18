@@ -4,14 +4,17 @@ import {
   ArrowLeft, Pencil, Trash2, Download, FileText, Package,
   CreditCard, Plus, X, User, CheckCircle2, ChevronDown, ChevronRight,
   Activity, Inbox, Eye, RefreshCw,
-  MessageSquare, TrendingUp, Phone, Mail, FileBarChart2,
+  MessageSquare, TrendingUp, Phone, Mail, FileBarChart2, Ban, RotateCcw,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   getClientById, updateClient, deleteClient,
   deleteContract,
   getClientRemarks, addClientRemark,
   updateDeliverable,
+  setRenewalCase,
 } from "../services/clientApi";
+import CloseRenewalDialog from "../components/CloseRenewalDialog";
 import ClientForm from "../components/ClientForm";
 import ContractDetail from "./ContractDetail";
 import PaymentReminderDialog from "../components/PaymentReminderDialog";
@@ -179,6 +182,18 @@ export default function ClientDetailPage() {
   };
   // Contract whose payment reminder email is being written.
   const [reminderFor, setReminderFor] = useState(null);
+  // "Close case" (client not renewing) for a recurring contract.
+  const [closingCase, setClosingCase] = useState(null);
+  const reopenCase = async (contract) => {
+    if (!window.confirm(`Reopen "${contract.projectName}"? It will show as a renewal due again.`)) return;
+    try {
+      const { data } = await setRenewalCase(contract._id, { closed: false });
+      toast.success(data.message);
+      loadAll({ quiet: true });
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Couldn't reopen the case");
+    }
+  };
   const [manageContractTab, setManageContractTab] = useState(null);
   const [paymentContractId, setPaymentContractId] = useState(null);
   const [expandedDeliverableKey, setExpandedDeliverableKey] = useState(null);
@@ -575,6 +590,13 @@ export default function ClientDetailPage() {
                                 One-Time
                               </span>
                             )}
+                            {contract.renewalStatus === "Closed" && (
+                              <span data-case-closed
+                                title={[contract.renewalClosed?.reason, contract.renewalClosed?.byName && `Closed by ${contract.renewalClosed.byName}`, contract.renewalClosed?.at && fmtDate(contract.renewalClosed.at)].filter(Boolean).join(" · ")}
+                                style={{ marginLeft: 7, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: "#fee2e2", color: "#b91c1c", verticalAlign: "middle" }}>
+                                Case closed
+                              </span>
+                            )}
                           </td>
                           <td className="cdx-nowrap">{fmtDate(contract.contractStartDate)} → {fmtDate(contract.validUntil)}</td>
                           <td className="cdx-nowrap">{fmtINR(contract.projectAmount)}</td>
@@ -602,6 +624,16 @@ export default function ClientDetailPage() {
                               {(contract.dueAmount ?? 0) > 0 && (
                                 <button className="btn-small" title="Email a payment reminder" data-remind={contract._id} onClick={() => setReminderFor(contract)}>
                                   <Mail size={14} strokeWidth={2.1} />
+                                </button>
+                              )}
+                              {!contract.isOneTime && contract.validUntil && !["Completed", "Closed"].includes(contract.renewalStatus) && (
+                                <button className="btn-small" title="Close case — client not renewing" data-close-case={contract._id} onClick={() => setClosingCase(contract)}>
+                                  <Ban size={14} strokeWidth={2.1} />
+                                </button>
+                              )}
+                              {contract.renewalStatus === "Closed" && (
+                                <button className="btn-small" title="Reopen case for renewal" data-reopen-case={contract._id} onClick={() => reopenCase(contract)}>
+                                  <RotateCcw size={14} strokeWidth={2.1} />
                                 </button>
                               )}
                               <button className="btn-small" title="Edit" onClick={() => navigate(`/clients/${clientId}/contracts/${contract._id}/edit`)}>
@@ -927,7 +959,7 @@ export default function ClientDetailPage() {
                     <div style={{ fontWeight: 600, fontSize: 13.5, color: "#0f172a" }}>{contract.projectName}</div>
                     <div style={{ fontSize: 11.5, color: "#94a3b8", marginTop: 2 }}>
                       {contract.contractNumber} · Ends {fmtDate(contract.validUntil)}
-                      {contract.isOneTime ? " · One-time" : contract.renewalStatus === "Completed" ? " · Already renewed" : ""}
+                      {contract.isOneTime ? " · One-time" : contract.renewalStatus === "Completed" ? " · Already renewed" : contract.renewalStatus === "Closed" ? " · Case closed" : ""}
                     </div>
                   </div>
                   <button
@@ -966,6 +998,13 @@ export default function ClientDetailPage() {
             />
           </div>
         </div>
+      )}
+      {closingCase && (
+        <CloseRenewalDialog
+          contract={{ ...closingCase, clientName: client?.clientName, companyName: client?.companyName }}
+          onClose={() => setClosingCase(null)}
+          onClosed={() => { setClosingCase(null); loadAll({ quiet: true }); }}
+        />
       )}
       {reminderFor && (
         <PaymentReminderDialog

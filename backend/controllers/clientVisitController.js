@@ -2,6 +2,9 @@ const mongoose = require("mongoose");
 const ClientVisit = require("../models/ClientVisit");
 const User = require("../models/User");
 const Meeting = require("../models/Meeting");
+const Client = require("../models/Client");
+const TeleLead = require("../models/TeleLead");
+const { MEETING_OUTCOMES, normalizePhone } = require("../utils/telecalling");
 const { hiddenClientIds } = require("../middleware/clientOwnership");
 const { logActivity } = require("../utils/activityLogger");
 const {
@@ -34,7 +37,39 @@ function parseFix(body = {}) {
   };
 }
 
-const POPULATE_CLIENT = { path: "clientId", select: "clientName companyName city address" };
+const POPULATE_CLIENT = { path: "clientId", select: "clientName companyName city address phone email projectType leadSource status" };
+
+const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/**
+ * The client details asked when a fresh meeting ends (it was started with only
+ * the company name). Returns { set } for Client.updateOne, or { error }.
+ */
+async function clientDetailsUpdate(body, clientId) {
+  const clientName = text(body.clientName, 120);
+  const phone = text(body.phone, 20);
+  const email = text(body.email, 200).toLowerCase();
+  if (!clientName) return { error: "Enter the name of the person you met" };
+  if (phone.replace(/\D/g, "").length < 10) return { error: "Enter the client's 10-digit phone number" };
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email, or leave it empty" };
+
+  const digits = phone.replace(/\D/g, "").slice(-10);
+  const samePhone = await Client.findOne({ _id: { $ne: clientId }, phone: { $in: [phone, normalizePhone(phone), digits, `+91${digits}`] } }).select("clientName companyName").lean();
+  if (samePhone) return { error: `This number is already saved for ${samePhone.companyName || samePhone.clientName}` };
+  if (email && (await Client.exists({ _id: { $ne: clientId }, email }))) return { error: "This email is already used by another client" };
+
+  const companyName = text(body.companyName, 200);
+  return {
+    set: {
+      clientName,
+      phone,
+      ...(email ? { email } : {}),
+      ...(companyName ? { companyName } : {}),
+      ...(text(body.city, 100) ? { city: text(body.city, 100) } : {}),
+      ...(["service", "product"].includes(body.projectType) ? { projectType: body.projectType } : {}),
+    },
+  };
+}
 const POPULATE_SALES = { path: "salesPerson", select: "name email" };
 
 async function actorName(userId) {
@@ -109,6 +144,20 @@ exports.checkOut = async (req, res) => {
     if (error) return res.status(400).json({ message: error });
 
     const outcome = typeof req.body.outcome === "string" ? req.body.outcome.trim().slice(0, 2000) : undefined;
+    const result = req.body.result ? String(req.body.result) : "";
+    if (result && !MEETING_OUTCOMES[result]) return res.status(400).json({ message: "Choose the meeting result" });
+
+    const current = await ClientVisit.findOne({ _id: req.params.id, salesPerson: req.user.id, status: "in-progress" }).select("clientId meeting").lean();
+    if (!current) {
+      return res.status(404).json({ message: "No open meeting found to end" });
+    }
+    // Fresh meeting started with only the company name → its details now.
+    let details = null;
+    if (req.body.client && typeof req.body.client === "object") {
+      details = await clientDetailsUpdate(req.body.client, current.clientId);
+      if (details.error) return res.status(400).json({ message: details.error });
+    }
+
     const visit = await ClientVisit.findOneAndUpdate(
       { _id: req.params.id, salesPerson: req.user.id, status: "in-progress" },
       { $set: { status: "completed", checkOut: fix || { at: new Date() }, ...(outcome ? { outcome } : {}) } },
@@ -118,6 +167,38 @@ exports.checkOut = async (req, res) => {
     if (!visit) {
       return res.status(404).json({ message: "No open meeting found to end" });
     }
+    const clientId = visit.clientId?._id || visit.clientId;
+    const who = visit.salesPerson?.name || "Sales person";
+
+    if (details?.set) {
+      await Client.updateOne({ _id: clientId }, { $set: details.set });
+      await logActivity(clientId, "client_updated", `${who} added the client's details after the meeting`, { visitId: visit._id });
+    }
+
+    // The meeting's result (when the visit was made for a booked / added meeting).
+    if (visit.meeting) {
+      const meeting = await Meeting.findOne({ _id: visit.meeting, kind: "client", status: "scheduled" });
+      if (meeting) {
+        if (details?.set) {
+          meeting.contactName = details.set.clientName;
+          meeting.contactPhone = details.set.phone;
+          if (details.set.companyName) meeting.company = details.set.companyName;
+        }
+        if (result) {
+          const meta = MEETING_OUTCOMES[result];
+          const action = `Completed — ${meta.label}`;
+          meeting.status = "completed";
+          meeting.outcome = result;
+          if (outcome) meeting.outcomeNotes = outcome;
+          meeting.history.push({ action, note: outcome, by: req.user.id });
+          if (meeting.lead) await TeleLead.updateOne({ _id: meeting.lead }, { $set: { status: meta.leadStatus } });
+          if (meeting.clientId) await Client.updateOne({ _id: meeting.clientId }, { $set: { status: meta.clientStatus } });
+          await logActivity(clientId, "meeting_completed", `${who}: ${action}`, { meetingId: meeting._id });
+        }
+        await meeting.save();
+      }
+    }
+    if (details?.set || result) await visit.populate(POPULATE_CLIENT);
 
     const minutes = Math.max(0, Math.round((visit.checkOut.at - visit.checkIn.at) / 60000));
     await logActivity(

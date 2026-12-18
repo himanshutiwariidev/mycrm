@@ -128,6 +128,11 @@ export const deleteDeliverable = (contractId, deliverableId) =>
 export const addPayment = (contractId, paymentData) =>
   API.post(`/clients/contracts/${contractId}/payments`, paymentData);
 
+// A recurring contract the client isn't renewing: { closed: true, reason }
+// stops it showing as a renewal due; { closed: false } reopens it.
+export const setRenewalCase = (contractId, payload) =>
+  API.put(`/clients/contracts/${contractId}/renewal-case`, payload);
+
 export const updatePayment = (contractId, paymentId, paymentData) =>
   API.put(`/clients/contracts/${contractId}/payments/${paymentId}`, paymentData);
 

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { MapPin, Navigation, LogOut as EndIcon, History, Loader2, ShieldCheck, ImagePlus } from "lucide-react";
 import { getAllClients } from "../../services/clientApi";
+import { createOwnMeeting } from "../../services/telecallingApi";
+import { MEETING_OUTCOMES } from "../../config/telecalling";
 import {
   checkInClientVisit, checkOutClientVisit, getMyClientVisits, getCurrentLocation, mapUrl, canEditVisitPhotos,
 } from "../../services/clientVisitApi";
@@ -45,7 +47,23 @@ function FixLink({ fix, label }) {
 }
 
 // ─── Open meeting ─────────────────────────────────────────────────────────
+// A client added on the spot with only the company name: its contact details
+// are asked when the meeting ends.
+const needsDetails = (client) => !!client && client.leadSource === "visit" && client.status === "open" && !client.phone;
+
 function OpenMeetingCard({ visit, onEnded, onUpdated }) {
+  const askDetails = needsDetails(visit.clientId);
+  const [details, setDetails] = useState(() => ({
+    companyName: visit.clientId?.companyName || "",
+    // The company name stood in for the contact's name until now.
+    clientName: visit.clientId?.clientName && visit.clientId.clientName !== visit.clientId.companyName ? visit.clientId.clientName : "",
+    phone: "",
+    email: visit.clientId?.email || "",
+    city: visit.clientId?.city || "",
+    projectType: visit.clientId?.projectType || "service",
+  }));
+  const setD = (k) => (e) => setDetails((d) => ({ ...d, [k]: e.target.value }));
+  const [result, setResult] = useState("");
   const [outcome, setOutcome] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -57,6 +75,10 @@ function OpenMeetingCard({ visit, onEnded, onUpdated }) {
   }, []);
 
   const end = async () => {
+    if (askDetails) {
+      if (!details.clientName.trim()) { setError("Enter the name of the person you met"); return; }
+      if (details.phone.replace(/\D/g, "").length < 10) { setError("Enter the client's 10-digit phone number"); return; }
+    }
     setBusy(true);
     setError("");
     let fix = null;
@@ -71,7 +93,12 @@ function OpenMeetingCard({ visit, onEnded, onUpdated }) {
       }
     }
     try {
-      const { data } = await checkOutClientVisit(visit._id, { ...(fix || {}), outcome });
+      const { data } = await checkOutClientVisit(visit._id, {
+        ...(fix || {}),
+        outcome,
+        ...(result ? { result } : {}),
+        ...(askDetails ? { client: details } : {}),
+      });
       onEnded(data.visit);
     } catch (err) {
       setError(err.response?.data?.message || "Couldn't end the meeting. Please try again.");
@@ -98,8 +125,48 @@ function OpenMeetingCard({ visit, onEnded, onUpdated }) {
         <VisitPhotoManager visit={visit} onUpdated={onUpdated} />
       </div>
 
+      {askDetails && (
+        <div style={{ marginTop: 16, padding: 14, borderRadius: 14, background: T.brandLight, border: `1px solid ${T.brandMid}` }} data-client-details>
+          <div style={{ fontSize: 13, fontWeight: 700, color: T.textPrimary, marginBottom: 10 }}>Client details</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
+            <div><Label>Company name</Label><input value={details.companyName} onChange={setD("companyName")} maxLength={200} style={inputStyle} /></div>
+            <div><Label>Contact person *</Label><input value={details.clientName} onChange={setD("clientName")} maxLength={120} placeholder="Person you met" style={inputStyle} data-detail-name /></div>
+            <div><Label>Phone *</Label><input type="tel" value={details.phone} onChange={setD("phone")} maxLength={20} placeholder="10-digit mobile" style={inputStyle} data-detail-phone /></div>
+            <div><Label>Email</Label><input type="email" value={details.email} onChange={setD("email")} maxLength={200} placeholder="Optional" style={inputStyle} /></div>
+            <div><Label>City</Label><input value={details.city} onChange={setD("city")} maxLength={100} placeholder="Optional" style={inputStyle} /></div>
+            <div>
+              <Label>Interested in</Label>
+              <select value={details.projectType} onChange={setD("projectType")} style={inputStyle}>
+                <option value="service">Services</option>
+                <option value="product">Product</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {visit.meeting && (
+        <div style={{ marginTop: 16 }}>
+          <Label>Meeting result (optional)</Label>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }} role="radiogroup">
+            {Object.entries(MEETING_OUTCOMES).map(([k, o]) => {
+              const on = result === k;
+              return (
+                <button key={k} type="button" aria-pressed={on} data-result={k}
+                  onClick={() => setResult(on ? "" : k)}
+                  style={{ padding: "7px 13px", borderRadius: 999, fontSize: 13, fontWeight: 600, fontFamily: "inherit", cursor: "pointer",
+                    border: `1.5px solid ${on ? o.color : T.inputBorder}`, background: on ? o.bg : T.inputBg, color: on ? o.color : T.textSecondary }}>
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
+          {result === "converted" && <div style={{ fontSize: 12, color: T.textMuted, marginTop: 6 }}>The client will be marked as converted — create their contract from the client page.</div>}
+        </div>
+      )}
+
       <div style={{ marginTop: 16 }}>
-        <Label>Meeting outcome (optional)</Label>
+        <Label>{visit.meeting ? "Meeting notes (optional)" : "Meeting outcome (optional)"}</Label>
         <textarea
           value={outcome}
           onChange={(e) => setOutcome(e.target.value)}
@@ -121,7 +188,12 @@ function OpenMeetingCard({ visit, onEnded, onUpdated }) {
 }
 
 // ─── Start meeting ────────────────────────────────────────────────────────
-function StartMeetingCard({ clients, onStarted, initialClientId = "", initialPurpose = "", meetingId = "" }) {
+function StartMeetingCard({ clients, onStarted, initialClientId = "", initialPurpose = "", meetingId = "", canAddClient = true }) {
+  const [isNew, setIsNew] = useState(false);
+  const [companyName, setCompanyName] = useState("");
+  // The meeting + client created for a new company, kept so a retry (e.g.
+  // location denied) doesn't add the company twice.
+  const [created, setCreated] = useState(null);
   const [clientId, setClientId] = useState(initialClientId);
   const [purpose, setPurpose] = useState(initialPurpose);
   const [busy, setBusy] = useState(false);
@@ -132,14 +204,28 @@ function StartMeetingCard({ clients, onStarted, initialClientId = "", initialPur
     [clients]
   );
 
+  const newMode = isNew || (canAddClient && clients.length === 0);
+  const ready = newMode ? !!companyName.trim() : !!clientId;
+
   const start = async () => {
-    if (!clientId) return;
+    if (!ready) return;
     setBusy(true);
     setError("");
     try {
       const fix = await getCurrentLocation();
+      let target = { clientId, meetingId: meetingId && clientId === initialClientId ? meetingId : "" };
+      if (newMode) {
+        // A fresh meeting with a new company: only its name now — the rest when it ends.
+        let made = created && created.companyName === companyName.trim() ? created : null;
+        if (!made) {
+          const { data: res } = await createOwnMeeting({ newClient: { companyName: companyName.trim() }, mode: "in-person", agenda: purpose });
+          made = { companyName: companyName.trim(), clientId: res.meeting.clientId?._id || res.meeting.clientId, meetingId: res.meeting._id };
+          setCreated(made);
+        }
+        target = { clientId: made.clientId, meetingId: made.meetingId };
+      }
       // Started from a meeting (same client) → the visit is recorded against it.
-      const { data } = await checkInClientVisit({ clientId, purpose, ...fix, ...(meetingId && clientId === initialClientId ? { meetingId } : {}) });
+      const { data } = await checkInClientVisit({ clientId: target.clientId, purpose, ...fix, ...(target.meetingId ? { meetingId: target.meetingId } : {}) });
       setPurpose("");
       onStarted(data.visit);
     } catch (err) {
@@ -166,11 +252,32 @@ function StartMeetingCard({ clients, onStarted, initialClientId = "", initialPur
         </div>
       </div>
 
-      {clients.length === 0 ? (
+      {clients.length === 0 && !canAddClient ? (
         <Empty>You don't have any clients yet. Clients assigned to you will appear here.</Empty>
       ) : (
         <>
+          {canAddClient && clients.length > 0 && (
+            <div style={{ display: "flex", gap: 6, marginBottom: 14 }} role="radiogroup">
+              {[["existing", "Existing client"], ["new", "New client"]].map(([k, l]) => {
+                const on = (k === "new") === isNew;
+                return (
+                  <button key={k} type="button" aria-pressed={on} data-visit-mode={k} onClick={() => { setIsNew(k === "new"); setError(""); }}
+                    style={{ flex: 1, padding: "8px 12px", borderRadius: 10, fontSize: 13, fontWeight: 600, fontFamily: "inherit", cursor: "pointer",
+                      border: `1.5px solid ${on ? T.brand : T.inputBorder}`, background: on ? T.brandLight : T.inputBg, color: on ? T.brand : T.textSecondary }}>
+                    {l}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div style={{ display: "grid", gap: 14 }}>
+            {newMode ? (
+              <div>
+                <Label>Company name</Label>
+                <input value={companyName} onChange={(e) => setCompanyName(e.target.value)} maxLength={200} placeholder="Business you're meeting" style={inputStyle} data-new-company />
+                <div style={{ fontSize: 12, color: T.textMuted, marginTop: 6 }}>You'll add the contact details and the result when you end the meeting.</div>
+              </div>
+            ) : (
             <div>
               <Label>Client</Label>
               <select value={clientId} onChange={(e) => setClientId(e.target.value)} style={inputStyle}>
@@ -182,6 +289,7 @@ function StartMeetingCard({ clients, onStarted, initialClientId = "", initialPur
                 ))}
               </select>
             </div>
+            )}
             <div>
               <Label>Purpose (optional)</Label>
               <input
@@ -194,7 +302,7 @@ function StartMeetingCard({ clients, onStarted, initialClientId = "", initialPur
             </div>
           </div>
           <div style={{ marginTop: 16 }}>
-            <button type="button" style={primaryBtn(busy || !clientId)} onClick={start} disabled={busy || !clientId}>
+            <button type="button" style={primaryBtn(busy || !ready)} onClick={start} disabled={busy || !ready} data-start-meeting>
               {busy ? <Loader2 size={17} style={{ animation: "spin 1s linear infinite" }} /> : <MapPin size={17} />}
               {busy ? "Getting your location…" : "Share location & start meeting"}
             </button>
@@ -277,6 +385,7 @@ export default function SalesVisitsSection() {
             initialPurpose={presetPurpose}
             meetingId={presetMeeting}
             clients={clients}
+            canAddClient={["sales", "salesmanager", "manager"].includes(localStorage.getItem("role"))}
             onStarted={(visit) => { setOpen(visit); upsertVisit(visit); }}
           />
         )}

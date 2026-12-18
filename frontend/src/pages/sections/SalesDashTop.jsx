@@ -22,6 +22,7 @@ const changeOf = (series, key) => {
   return prev ? Math.round(((last - prev) / prev) * 100) : last ? 100 : 0;
 };
 const spark = (series, key) => (series || []).map((m) => ({ value: m[key] || 0 }));
+const pctChange = (cur, prev) => (prev ? Math.round(((cur - prev) / prev) * 100) : cur ? 100 : 0);
 
 const CLIENT_STATUS_META = [
   { key: "open", name: "Open leads", color: "#2563eb" },
@@ -81,10 +82,18 @@ function RefreshBtn({ onClick, loading }) {
 }
 
 /** Sales person (or one person's book seen by the manager). */
-export function SalesPersonTop({ data, title, subtitle, onRefresh, loading, showTarget }) {
+// `period` = { label, compare } when the dashboard's date filter is on (the
+// server then sends data.period); without it everything is "this month".
+export function SalesPersonTop({ data, title, subtitle, onRefresh, loading, showTarget, filter, period }) {
   const s = data.summary;
   const trend = data.trend || [];
   const thisMonth = trend[trend.length - 1] || { booked: 0, collected: 0 };
+  const p = period && data.period ? data.period : null;
+  const shown = p
+    ? { label: period.label, compare: period.compare, collected: p.collected, booked: p.booked,
+        collectedChange: pctChange(p.collected, p.prevCollected), bookedChange: pctChange(p.booked, p.prevBooked) }
+    : { label: "This Month", compare: "from last month", collected: thisMonth.collected, booked: thisMonth.booked,
+        collectedChange: changeOf(trend, "collected"), bookedChange: changeOf(trend, "booked") };
   const [target, setTarget] = useState(null);
   useEffect(() => {
     if (!showTarget) return undefined;
@@ -98,24 +107,24 @@ export function SalesPersonTop({ data, title, subtitle, onRefresh, loading, show
 
   return (
     <div className="sad-screen sad-free" style={{ marginBottom: 18 }}>
-      <Header title={title} subtitle={subtitle} right={<RefreshBtn onClick={onRefresh} loading={loading} />} />
+      <Header title={title} subtitle={subtitle} right={<>{filter}<RefreshBtn onClick={onRefresh} loading={loading} /></>} />
 
       <div className="sad-row sad-row-hero">
         <Hero
           tone="green" Icon={BadgeIndianRupee} iconColor="#16a34a" iconBg="#d3f5df"
-          label="Collected" sub="This Month" value={fmtINR(thisMonth.collected)}
-          meta={<Change percent={changeOf(trend, "collected")} compare="from last month" />}
+          label="Collected" sub={shown.label} value={fmtINR(shown.collected)}
+          meta={<Change percent={shown.collectedChange} compare={shown.compare} />}
           art={<Sparkline data={spark(trend, "collected")} color="#16a34a" id="spCollectedSpark" width={124} height={52} />}
         />
         <Hero
           tone="blue" Icon={RefreshCw} iconColor="#2563eb" iconBg="#d9e6fd"
-          label={`Renewals Due (${s.renewalSoonDays} days)`} value={fmtINR(s.renewalsSoonAmount)}
+          label={p ? `Renewals Due (${period.label})` : `Renewals Due (${s.renewalSoonDays} days)`} value={fmtINR(s.renewalsSoonAmount)}
           meta={<div className="sad-hero-meta"><CalendarDays size={13} color="#2563eb" /> {plural(s.renewalsSoonCount, "Renewal")}{s.overdueRenewalCount ? ` · ${s.overdueRenewalCount} overdue` : ""}</div>}
           art={<Clock size={36} color="#93b4f5" strokeWidth={1.6} />}
         />
         <Hero
           tone="orange" Icon={Wallet} iconColor="#ea580c" iconBg="#ffe2c7"
-          label="Balance Payment Due" value={fmtINR(s.totalBalanceDue)}
+          label={p ? `Balance Due (${period.label})` : "Balance Payment Due"} value={fmtINR(s.totalBalanceDue)}
           meta={<div className="sad-hero-meta"><Users size={13} color="#ea580c" /> {s.overdueBalanceCount ? `${s.overdueBalanceCount} overdue` : "Nothing overdue"}</div>}
           art={<CircleAlert size={36} color="#f59e5b" strokeWidth={1.8} />}
         />
@@ -125,15 +134,15 @@ export function SalesPersonTop({ data, title, subtitle, onRefresh, loading, show
         <ChartCard Icon={ChartColumnBig} color="#2563eb" bg="#e8efff" title="Sales Trend" pill="Last 6 Months">
           <GroupedBars money data={trend} series={[{ key: "booked", name: "Booked", color: "#f7931e" }, { key: "collected", name: "Collected", color: "#16a34a" }]} />
         </ChartCard>
-        <ChartCard Icon={PieIcon} color="#7c3aed" bg="#f1ebff" title="Clients by Status" pill={plural(s.totalClients, "Client")}>
+        <ChartCard Icon={PieIcon} color="#7c3aed" bg="#f1ebff" title={p ? "Clients Added by Status" : "Clients by Status"} pill={plural(s.totalClients, "Client")}>
           <Donut centerLabel="Clients" items={CLIENT_STATUS_META.map((m) => ({ name: m.name, value: data.clientStatus?.[m.key] || 0, color: m.color }))} />
         </ChartCard>
       </div>
 
       <div className="sad-row sad-row-3">
         <MetricCard
-          Icon={TrendingUp} iconColor="#ea580c" iconBg="#ffedd5" label="Sales Booked (This Month)" value={fmtINR(thisMonth.booked)}
-          change={<Change percent={changeOf(trend, "booked")} compare="from last month" />}
+          Icon={TrendingUp} iconColor="#ea580c" iconBg="#ffedd5" label={`Sales Booked (${shown.label})`} value={fmtINR(shown.booked)}
+          change={<Change percent={shown.bookedChange} compare={shown.compare} />}
           sparkline={<Sparkline data={spark(trend, "booked")} color="#f7931e" id="spBookedSpark" width={130} height={50} />}
         />
         {showTarget ? (
@@ -157,10 +166,10 @@ export function SalesPersonTop({ data, title, subtitle, onRefresh, loading, show
       </div>
 
       <QuickStats items={[
-        { Icon: Database, color: "#2563eb", label: "Total Clients", value: s.totalClients },
+        { Icon: Database, color: "#2563eb", label: p ? "Clients Added" : "Total Clients", value: s.totalClients },
         { Icon: Handshake, color: "#16a34a", label: "Converted", value: s.convertedClients },
         { Icon: FileText, color: "#ea580c", label: "Active Contracts", value: s.activeContracts },
-        { Icon: UserPlus, color: "#7c3aed", label: "Renewals Soon", value: s.renewalsSoonCount },
+        { Icon: UserPlus, color: "#7c3aed", label: p ? "Renewals Due" : "Renewals Soon", value: s.renewalsSoonCount },
       ]} />
     </div>
   );

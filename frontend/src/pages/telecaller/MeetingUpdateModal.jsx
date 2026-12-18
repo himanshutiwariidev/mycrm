@@ -13,8 +13,10 @@ const ACTIONS = [
 ];
 
 /** Sales person (or admin) records what happened with a client meeting. */
-export default function MeetingUpdateModal({ meeting, onClose, onUpdated }) {
-  const [action, setAction] = useState("completed");
+// `only` limits the choices — a telecaller can only reschedule (["rescheduled"]).
+export default function MeetingUpdateModal({ meeting, onClose, onUpdated, only }) {
+  const actions = only ? ACTIONS.filter((a) => only.includes(a.key)) : ACTIONS;
+  const [action, setAction] = useState(actions[0].key);
   const [outcome, setOutcome] = useState("");
   const [newDate, setNewDate] = useState("");
   const [notes, setNotes] = useState("");
@@ -44,7 +46,7 @@ export default function MeetingUpdateModal({ meeting, onClose, onUpdated }) {
 
   return (
     <Modal
-      title="Update meeting"
+      title={only?.length === 1 && only[0] === "rescheduled" ? "Reschedule meeting" : "Update meeting"}
       subtitle={`${meeting.company || meeting.contactName} · ${fmtWhen(meeting.meetingDate)}`}
       Icon={ClipboardCheck}
       tone="#2563eb"
@@ -57,8 +59,8 @@ export default function MeetingUpdateModal({ meeting, onClose, onUpdated }) {
         </>
       }
     >
-      <div className="tc-outcomes" style={{ marginBottom: 16 }}>
-        {ACTIONS.map((a) => {
+      {actions.length > 1 && <div className="tc-outcomes" style={{ marginBottom: 16 }}>
+        {actions.map((a) => {
           const selected = action === a.key;
           return (
             <button
@@ -74,7 +76,7 @@ export default function MeetingUpdateModal({ meeting, onClose, onUpdated }) {
             </button>
           );
         })}
-      </div>
+      </div>}
 
       <div className="tc-form-grid">
         {action === "completed" && (

@@ -58,6 +58,8 @@ router.get("/contracts/:id", authMiddleware, clientAccess, ownContract, clientCo
 router.get("/contracts/:id/invoice", authMiddleware, clientAccess, ownContract, clientController.generateInvoice);
 router.post("/contracts/:id/send", authMiddleware, clientAccess, ownContract, clientController.sendContract);
 router.put("/contracts/:id", authMiddleware, clientAccess, ownContract, clientController.updateContract);
+// Close a recurring contract's case when the client isn't renewing (or reopen it).
+router.put("/contracts/:id/renewal-case", authMiddleware, clientAccess, ownContract, clientController.setRenewalClosed);
 router.delete("/contracts/:id", authMiddleware, clientAccess, ownContract, clientController.deleteContract);
 
 // Contract Deliverables Routes

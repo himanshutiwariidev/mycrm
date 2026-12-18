@@ -718,11 +718,17 @@ exports.adminMeetings = async (req, res) => {
 exports.updateMeetingStatus = async (req, res) => {
   try {
     if (!isId(req.params.id)) return fail(res, 404, "Meeting not found");
-    const scope = ["admin", "salesmanager", "manager"].includes(req.user.role) ? {} : { salesPerson: req.user.id };
+    // Admin / branch manager / sales manager: any meeting, assigned or not.
+    // Telecaller: only the meetings they booked, and only to reschedule them.
+    const isTelecaller = req.user.role === "telecaller";
+    const scope = ["admin", "salesmanager", "manager"].includes(req.user.role) ? {}
+      : isTelecaller ? { createdBy: req.user.id } : { salesPerson: req.user.id };
     const meeting = await Meeting.findOne({ _id: req.params.id, kind: "client", ...scope, ...(await hideFromSalesManager(req.user)) });
     if (!meeting) return fail(res, 404, "Meeting not found");
 
     const { status } = req.body;
+    if (isTelecaller && status !== "rescheduled") return fail(res, 403, "You can only reschedule a meeting you booked");
+    if (status === "rescheduled" && meeting.status !== "scheduled") return fail(res, 400, "Only an upcoming meeting can be rescheduled");
     const notes = str(req.body.notes, 2000);
     const actor = (await User.findById(req.user.id).select("name").lean())?.name || "Sales";
     let action;
@@ -867,9 +873,13 @@ exports.createOwnMeeting = async (req, res) => {
       }
     } else {
       const n = req.body.newClient || {};
-      const clientName = str(n.clientName, 120);
+      // A fresh meeting started on the spot needs only the company name — the
+      // rest is asked when the meeting ends (clientVisitController.checkOut).
+      // Until then the company name stands in for the contact's name.
+      const companyName = str(n.companyName, 200);
+      const clientName = str(n.clientName, 120) || companyName;
       const phone = str(n.phone, 20) || undefined;
-      if (!clientName) return fail(res, 400, "Enter the client's name");
+      if (!clientName) return fail(res, 400, "Enter the company name");
       // Phone is optional here — but when given it must be a real number.
       if (phone && phone.replace(/\D/g, "").length < 10) return fail(res, 400, "Enter a valid phone number, or leave it empty");
       const digits = phone ? phone.replace(/\D/g, "").slice(-10) : null;
@@ -885,7 +895,7 @@ exports.createOwnMeeting = async (req, res) => {
         const emailTaken = email ? await Client.exists({ email }) : true;
         client = await Client.create({
           clientName,
-          companyName: str(n.companyName, 200),
+          companyName,
           phone,
           ...(emailTaken ? {} : { email }),
           city: str(n.city, 100),

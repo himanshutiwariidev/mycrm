@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, CalendarClock } from "lucide-react";
 import { getBookedMeetings } from "../../services/telecallingApi";
-import { SectionCard, EmptyState } from "./teleUi";
+import { SectionCard, EmptyState, Btn } from "./teleUi";
 import MeetingCard from "./MeetingCard";
+import MeetingUpdateModal from "./MeetingUpdateModal";
 
 const SCOPES = [
   { key: "upcoming", label: "Upcoming" },
@@ -15,6 +16,7 @@ export default function BookedMeetingsSection({ refreshKey }) {
   const [scope, setScope] = useState("upcoming");
   const [meetings, setMeetings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [rescheduling, setRescheduling] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,9 +54,26 @@ export default function BookedMeetingsSection({ refreshKey }) {
         {!loading && meetings.length === 0 ? (
           <EmptyState Icon={CalendarCheck} title="No meetings here" text="When a client agrees to meet, log the call as “Meeting Scheduled” to book it." />
         ) : (
-          meetings.map((m) => <MeetingCard key={m._id} meeting={m} show={{ salesPerson: true, bookedBy: false }} />)
+          meetings.map((m) => (
+            <MeetingCard
+              key={m._id}
+              meeting={m}
+              show={{ salesPerson: true, bookedBy: false }}
+              actions={m.status === "scheduled" && (
+                <Btn size="sm" variant="secondary" Icon={CalendarClock} onClick={() => setRescheduling(m)} data-reschedule-meeting>Reschedule</Btn>
+              )}
+            />
+          ))
         )}
       </SectionCard>
+      {rescheduling && (
+        <MeetingUpdateModal
+          meeting={rescheduling}
+          only={["rescheduled"]}
+          onClose={() => setRescheduling(null)}
+          onUpdated={() => { setRescheduling(null); load(); }}
+        />
+      )}
     </div>
   );
 }

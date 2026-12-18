@@ -144,7 +144,8 @@ export function ClientMeetingsPanel({ startUnassigned = false, visitsBase }) {
                   {m.salesPerson
                     ? <Btn size="sm" variant="secondary" Icon={UserCheck} onClick={() => setAssigning(m)}>Reassign</Btn>
                     : <Btn size="sm" variant="primary" Icon={UserCheck} onClick={() => setAssigning(m)} data-assign-btn>Assign sales person</Btn>}
-                  {m.salesPerson && <Btn size="sm" variant="secondary" Icon={ClipboardCheck} onClick={() => setUpdating(m)}>Update</Btn>}
+                  {/* Assigned or not: the result, a new time, no-show or cancel. */}
+                  <Btn size="sm" variant="secondary" Icon={ClipboardCheck} onClick={() => setUpdating(m)} data-update-meeting>{m.salesPerson ? "Update" : "Reschedule / update"}</Btn>
                   </>)}
                   {canDelete && <Btn size="sm" variant="secondary" Icon={Trash2} onClick={() => setDeleting(m)} style={{ color: "#dc2626" }} data-delete-meeting>Delete</Btn>}
                 </>

@@ -1256,6 +1256,41 @@ exports.updateContract = async (req, res) => {
   }
 };
 
+/**
+ * PUT /clients/contracts/:id/renewal-case — close a recurring contract's case
+ * when the client isn't renewing (it stops showing as a renewal due), or
+ * reopen it. Body: { closed: true|false, reason }.
+ */
+exports.setRenewalClosed = async (req, res) => {
+  try {
+    const contract = await Contract.findById(req.params.id);
+    if (!contract) return res.status(404).json({ message: "Contract not found" });
+    const close = req.body.closed === true || req.body.closed === "true";
+    const actor = (await User.findById(req.user.id).select("name").lean())?.name || "Admin";
+
+    if (close) {
+      if (contract.renewalStatus === "Completed") return res.status(400).json({ message: "This contract has already been renewed" });
+      if (contract.renewalStatus === "Closed") return res.status(400).json({ message: "This case is already closed" });
+      const reason = typeof req.body.reason === "string" ? req.body.reason.trim().slice(0, 500) : "";
+      contract.renewalStatus = "Closed";
+      contract.renewalClosed = { at: new Date(), by: req.user.id, byName: actor, ...(reason ? { reason } : {}) };
+      await contract.save();
+      await logActivity(contract.clientId, "renewal_closed", `${actor} closed "${contract.projectName}" — not renewing${reason ? ` (${reason})` : ""}`, { contractId: contract._id });
+      return res.json({ message: "Case closed — it won't show as a renewal due", contract: decorateContract(contract) });
+    }
+
+    if (contract.renewalStatus !== "Closed") return res.status(400).json({ message: "This case isn't closed" });
+    contract.renewalStatus = "Upcoming";
+    contract.renewalClosed = undefined;
+    await contract.save();
+    await logActivity(contract.clientId, "renewal_reopened", `${actor} reopened "${contract.projectName}" for renewal`, { contractId: contract._id });
+    return res.json({ message: "Case reopened — it shows as a renewal again", contract: decorateContract(contract) });
+  } catch (error) {
+    console.error("Error closing renewal case:", error);
+    return res.status(500).json({ message: error.message || "Failed to update the case" });
+  }
+};
+
 exports.deleteContract = async (req, res) => {
   try {
     const contract = await Contract.findByIdAndDelete(req.params.id);
@@ -1968,7 +2003,8 @@ exports.getDashboardStats = async (req, res) => {
 
     
     const renewalCases = allContracts
-      .filter((contract) => !contract.isOneTime && contract.validUntil && contract.renewalStatus !== "Completed")
+      // Renewed ("Completed") or closed without renewal ("Closed") → not due.
+      .filter((contract) => !contract.isOneTime && contract.validUntil && !["Completed", "Closed"].includes(contract.renewalStatus))
       .filter((contract) => {
         const validUntil = new Date(contract.validUntil);
         const dueInSelectedPeriod = validUntil >= periodStart && validUntil <= periodEnd;
