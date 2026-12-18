@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.cybertricksmedia.crm.twa",
+      "sha256_cert_fingerprints": ["A1:C9:58:B8:33:D3:CE:CA:A9:C1:2E:9C:5C:8D:5D:FC:E1:97:C6:62:07:3F:68:52:F6:56:00:8D:36:DF:C7:2B"]
+    }
+  }
+]
