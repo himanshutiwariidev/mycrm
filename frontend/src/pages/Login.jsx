@@ -2,6 +2,17 @@ import React, { useState, useEffect } from "react";
 import API from "../services/api";
 import { useNavigate } from "react-router-dom";
 
+// Each role's home page after login.
+const HOME_BY_ROLE = {
+  admin: "/admin",
+  manager: "/manager",
+  hr: "/hr",
+  sales: "/sales",
+  telecaller: "/telecaller",
+  client: "/client/dashboard",
+};
+const homeFor = (role) => HOME_BY_ROLE[role] || "/dashboard";
+
 export default function Login() {
   const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
@@ -12,6 +23,15 @@ export default function Login() {
   const navigate = useNavigate();
 
   useEffect(() => { setTimeout(() => setMounted(true), 60); }, []);
+
+  // Already logged in (e.g. the installed app reopening at "/"): straight to
+  // your dashboard instead of the login form. An expired token is caught by
+  // the API's 401 handler, which brings you back here logged out.
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    const role = localStorage.getItem("role");
+    if (token && role) navigate(homeFor(role), { replace: true });
+  }, [navigate]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -25,13 +45,7 @@ export default function Login() {
       localStorage.setItem("userName", data.user.name);
       localStorage.setItem("userEmail", data.user.email);
       const role = data.user.role === "salesmanager" ? "manager" : data.user.role;
-      if (role === "admin") navigate("/admin");
-      else if (role === "manager") navigate("/manager");
-      else if (role === "hr") navigate("/hr");
-      else if (role === "sales") navigate("/sales");
-      else if (role === "telecaller") navigate("/telecaller");
-      else if (role === "client") navigate("/client/dashboard");
-      else navigate("/dashboard");
+      navigate(homeFor(role));
     } catch {
       setError("Invalid credentials. Please try again.");
       setLoading(false);
