@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowRight, Briefcase, Calendar, CalendarClock, CheckCircle2, ChevronDown, ClipboardList,
+  AlertTriangle, ArrowRight, Briefcase, Building2, Calendar, CalendarClock, CheckCircle2, ChevronDown, ClipboardList,
   FileBarChart2, FileText, Filter, MoreVertical, Pencil, Plus, Search, Trash2, User,
 } from "lucide-react";
 import { ProofButton, ProofDialog, proofsForTaskItem, useDeliverableProofs } from "../../components/DeliverableProofs";
@@ -94,6 +94,75 @@ function FilterMenu({ value, onChange }) {
               {f.label}
             </button>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What's still pending on a set of tasks for `month`: contract deliverables
+ * left this month + overdue from earlier months, and open manual tasks.
+ */
+function pendencyOf(tasks, month) {
+  let pending = 0; let overdue = 0; let openManual = 0; let services = 0;
+  tasks.forEach((t) => {
+    if (t.deliverables?.length) {
+      services += 1;
+      const v = taskMonthView(t, month);
+      if (v.inRange || v.items.some((r) => r.whole)) pending += Math.max(0, v.target - v.done) + v.items.filter((r) => r.whole).reduce((n, r) => n + r.pending, 0);
+      overdue += v.backlogTotal || 0;
+    } else if (t.status !== "completed") {
+      openManual += 1;
+    }
+  });
+  return { pending, overdue, openManual, services, total: pending + overdue + openManual };
+}
+
+/** "Assigned to" picker with each person's pendency for the month. */
+function AssigneeMenu({ value, onChange, people, unassigned }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    function handler(e) { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+  const current = value === "all" ? "All people" : value === "unassigned" ? "Unassigned" : people.find((p) => p.id === value)?.name || "All people";
+  const row = (id, name, stats, extra) => {
+    const on = value === id;
+    return (
+      <button key={id} type="button" onClick={() => { onChange(id); setOpen(false); }} data-assignee-option={name}
+        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%", textAlign: "left", padding: "8px 10px", borderRadius: 8, border: "none", background: on ? T.brandLight : "transparent", color: on ? T.brand : T.textSecondary, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}{extra}</span>
+        {stats && (
+          <span style={{ display: "inline-flex", gap: 6, flexShrink: 0, fontSize: 11 }}>
+            {stats.total === 0
+              ? <span style={{ color: "#15803d", background: "#f0fdf4", padding: "2px 7px", borderRadius: 99 }}>All done</span>
+              : <>
+                {stats.pending + stats.openManual > 0 && <span style={{ color: "#b45309", background: "#fffbeb", padding: "2px 7px", borderRadius: 99 }} title="Pending this month (deliverables + open manual tasks)">{stats.pending + stats.openManual} pending</span>}
+                {stats.overdue > 0 && <span style={{ color: T.red, background: T.redBg, padding: "2px 7px", borderRadius: 99 }} title="Deliverables pending from earlier months">{stats.overdue} overdue</span>}
+              </>}
+          </span>
+        )}
+      </button>
+    );
+  };
+  return (
+    <div ref={ref} style={{ position: "relative" }}>
+      <button type="button" onClick={() => setOpen((o) => !o)} data-assignee-filter
+        style={{ display: "flex", alignItems: "center", gap: 7, padding: "9px 16px", background: value !== "all" ? T.brandLight : "#fff", border: `1.5px solid ${value !== "all" ? T.brand : T.border}`, borderRadius: 10, fontSize: 13, fontWeight: 600, color: value !== "all" ? T.brand : T.textSecondary, cursor: "pointer", fontFamily: "inherit", maxWidth: 220 }}>
+        <User size={14} strokeWidth={2} />
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{current}</span>
+        <ChevronDown size={13} strokeWidth={2} />
+      </button>
+      {open && (
+        <div style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, background: "#fff", border: `1.5px solid ${T.border}`, borderRadius: 12, boxShadow: "0 12px 32px rgba(0,0,0,.12)", padding: 6, width: 340, maxHeight: 380, overflowY: "auto", zIndex: 20 }}>
+          <div style={{ padding: "6px 10px 8px", fontSize: 11, fontWeight: 700, color: T.textMuted, letterSpacing: ".05em", textTransform: "uppercase" }}>Pendency by person</div>
+          {row("all", "All people")}
+          {unassigned.count > 0 && row("unassigned", "Unassigned", unassigned.stats, <span style={{ fontWeight: 500, color: T.textMuted }}> · {unassigned.count}</span>)}
+          {people.map((p) => row(p.id, p.name, p.stats, <span style={{ fontWeight: 500, color: T.textMuted }}> · {p.count} task{p.count === 1 ? "" : "s"}</span>))}
+          {people.length === 0 && <div style={{ padding: "8px 10px", fontSize: 12, color: T.textMuted }}>No tasks assigned to anyone yet</div>}
         </div>
       )}
     </div>
@@ -833,8 +902,10 @@ function ClientTaskGroups({ tasks, openEditTask, setDeleteTask }) {
   );
 }
 
-export default function TasksSection({ tasks, setTab, openEditTask, setDeleteTask }) {
+export default function TasksSection({ tasks, clients = [], setTab, openEditTask, setDeleteTask }) {
   const [statusFilter, setStatusFilter] = useState("all");
+  // "all" | "unassigned" | a user id — whose tasks to show.
+  const [assignee, setAssignee] = useState("all");
   // Which summary card is selected: all | contract | manual | completed.
   const [view, setView] = useState("all");
   const listRef = useRef(null);
@@ -852,7 +923,28 @@ export default function TasksSection({ tasks, setTab, openEditTask, setDeleteTas
   const [reportsFor, setReportsFor] = useState(null); // { clientId, clientName }
   const proofsContext = { proofs, openProofs: (task, item, row) => setProofTarget({ task, item, row }), month, setMonth, openReports: setReportsFor };
 
-  const byStatus = statusFilter === "all" ? tasks : tasks.filter((t) => (t.status || "pending") === statusFilter);
+  const assigneeId = (t) => t.assignedTo?._id || t.assignedTo || null;
+  // Everyone who has tasks, with their pendency for the selected month (most pending first).
+  const people = useMemo(() => {
+    const map = new Map();
+    tasks.forEach((t) => {
+      const id = assigneeId(t);
+      if (!id) return;
+      if (!map.has(id)) map.set(id, { id, name: t.assignedTo?.name || "Unknown", tasks: [] });
+      map.get(id).tasks.push(t);
+    });
+    return [...map.values()]
+      .map((p) => ({ id: p.id, name: p.name, count: p.tasks.length, stats: pendencyOf(p.tasks, month) }))
+      .sort((a, b) => b.stats.total - a.stats.total || a.name.localeCompare(b.name));
+  }, [tasks, month]);
+  const unassignedTasks = tasks.filter((t) => !assigneeId(t));
+  const unassignedInfo = { count: unassignedTasks.length, stats: pendencyOf(unassignedTasks, month) };
+  const byAssignee = assignee === "all" ? tasks
+    : assignee === "unassigned" ? unassignedTasks
+      : tasks.filter((t) => assigneeId(t) === assignee);
+  const selectedPerson = people.find((p) => p.id === assignee);
+
+  const byStatus = statusFilter === "all" ? byAssignee : byAssignee.filter((t) => (t.status || "pending") === statusFilter);
   const search = searchTerm.trim().toLowerCase();
   const filtered = !search
     ? byStatus
@@ -872,11 +964,16 @@ export default function TasksSection({ tasks, setTab, openEditTask, setDeleteTas
   const contractTasks = view === "manual" ? [] : inView.filter((t) => t.contractId);
   const manualTasks = view === "contract" ? [] : inView.filter((t) => !t.contractId);
 
-  const totalCount = tasks.length;
-  const contractCount = tasks.filter((t) => t.contractId).length;
-  const manualCount = tasks.filter((t) => !t.contractId).length;
-  const completedThisMonth = tasks.filter(isCompletedThisMonth).length;
+  // The task cards follow the person picked in "Assigned to".
+  const totalCount = byAssignee.length;
+  const contractCount = byAssignee.filter((t) => t.contractId).length;
+  const manualCount = byAssignee.filter((t) => !t.contractId).length;
+  const completedThisMonth = byAssignee.filter(isCompletedThisMonth).length;
   const VIEW_LABEL = { contract: "Contract tasks", manual: "Manual tasks", completed: "Completed this month" };
+  // Same count as the Clients section (converted clients only; the branch
+  // manager's list already leaves out the super admin's own clients).
+  const totalClients = clients.filter((c) => c.status === "converted").length;
+  const clientsWithTasks = new Set(tasks.filter((t) => t.contractId && t.clientId?._id).map((t) => t.clientId._id)).size;
 
   return (
     <ProofsContext.Provider value={proofsContext}>
@@ -900,6 +997,7 @@ export default function TasksSection({ tasks, setTab, openEditTask, setDeleteTas
           {tasks.some((t) => t.deliverables?.length) && (
             <MonthFilter value={month} onChange={setMonth} months={monthsForTasks(tasks.filter((t) => t.deliverables?.length))} />
           )}
+          <AssigneeMenu value={assignee} onChange={setAssignee} people={people} unassigned={unassignedInfo} />
           <FilterMenu value={statusFilter} onChange={setStatusFilter} />
           <button className="pri-btn" onClick={() => setTab("createTask")} style={{ display: "flex", alignItems: "center", gap: 7, padding: "9px 18px", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 10, fontSize: 13, fontWeight: 600 }}>
             <Plus size={15} strokeWidth={2.5} /> New Task
@@ -914,11 +1012,32 @@ export default function TasksSection({ tasks, setTab, openEditTask, setDeleteTas
         .task-stat:focus-visible { outline: 2px solid #f7931e; outline-offset: 2px; }
       `}</style>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginBottom: 22 }}>
+        <StatCard Icon={Building2} label="Total Clients" value={totalClients} sub={`${clientsWithTasks} with contract tasks`} color="#0891b2" active={false} onClick={() => setTab("clients")} />
         <StatCard Icon={ClipboardList} label="Total Tasks" value={totalCount} sub="All tasks" color="#7c3aed" active={view === "all"} onClick={() => pickView("all")} />
         <StatCard Icon={Briefcase} label="Contract Tasks" value={contractCount} sub="Auto-generated from contracts" color="#e8590c" active={view === "contract"} onClick={() => pickView("contract")} />
         <StatCard Icon={FileText} label="Manual Tasks" value={manualCount} sub="Created manually" color="#2563eb" active={view === "manual"} onClick={() => pickView("manual")} />
         <StatCard Icon={CheckCircle2} label="Completed Tasks" value={completedThisMonth} sub="Completed this month" color="#16a34a" active={view === "completed"} onClick={() => pickView("completed")} />
       </div>
+
+      {assignee !== "all" && (
+        <div data-assignee-summary style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, padding: "12px 16px", marginBottom: 14, borderRadius: 12, background: "#fff", border: `1.5px solid ${T.brand}`, fontSize: 13, color: T.textSecondary }}>
+          {(() => {
+            const st = assignee === "unassigned" ? unassignedInfo.stats : selectedPerson?.stats;
+            const name = assignee === "unassigned" ? "Unassigned tasks" : selectedPerson?.name || "This person";
+            const n = assignee === "unassigned" ? unassignedInfo.count : selectedPerson?.count || 0;
+            return (
+              <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                <strong style={{ color: T.textPrimary, fontSize: 14 }}>{name}</strong>
+                <span>· {n} task{n === 1 ? "" : "s"} ({st?.services || 0} contract services) · {monthLabel(month, true)}:</span>
+                <span style={{ fontWeight: 700, color: "#b45309", background: "#fffbeb", padding: "3px 9px", borderRadius: 99 }}>{st?.pending || 0} deliverables pending</span>
+                <span style={{ fontWeight: 700, color: T.red, background: T.redBg, padding: "3px 9px", borderRadius: 99 }}>{st?.overdue || 0} overdue</span>
+                {(st?.openManual || 0) > 0 && <span style={{ fontWeight: 700, color: "#2563eb", background: "#eff6ff", padding: "3px 9px", borderRadius: 99 }}>{st.openManual} open manual task{st.openManual === 1 ? "" : "s"}</span>}
+              </span>
+            );
+          })()}
+          <button type="button" onClick={() => setAssignee("all")} style={{ border: `1px solid ${T.border}`, background: "#fff", borderRadius: 8, padding: "5px 10px", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", color: T.textSecondary }}>Show everyone</button>
+        </div>
+      )}
 
       <div ref={listRef} style={{ scrollMarginTop: 80 }} />
       {view !== "all" && (
