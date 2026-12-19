@@ -603,7 +603,7 @@ async function createTasksFromDeliverables(contract, client, createdByUserId) {
     const allMonthly = group.items.length > 0 && group.items.every((it) => it.frequency === "month");
     const cadenceLabel = allMonthly ? "Monthly Deliverables" : "Deliverables";
     return {
-      title: `${client.clientName}: ${group.label} — ${cadenceLabel}`,
+      title: `${client.companyName || client.clientName}: ${group.label} — ${cadenceLabel}`,
       description: `Auto-created from contract "${contract.projectName}" (${contract.contractNumber})`,
       deliverables: group.items,
       createdBy: createdByUserId,

@@ -11,6 +11,7 @@ import { PRIORITY, STATUS, T } from "./shared";
 import { resolveDeliverableVisual } from "../../config/serviceVisuals";
 import { columnsForUnit, formatDeliverableProgress, summarizeTaskDeliverables } from "../../config/deliverableUnits";
 import { groupDeliverableRows } from "../../utils/mergeDeliverables";
+import { taskServiceTitle } from "../../utils/taskTitle";
 
 /** Small round brand icons side by side (a merged row's platforms). */
 function PlatformStack({ platforms, size = 26 }) {
@@ -460,7 +461,7 @@ function TaskCard({ task, openEditTask, setDeleteTask }) {
   const contractName = task.contractId?.projectName || "";
   const avatarLabel = isContractTask ? (clientName || task.title) : task.title;
   const color = hashColor(avatarLabel);
-  const displayTitle = contactName && task.title?.startsWith(`${contactName}: `) ? task.title.slice(contactName.length + 2) : task.title;
+  const displayTitle = taskServiceTitle(task);
   const { month } = useContext(ProofsContext);
   const { count, label: totalsLabel, amount: totalsAmount } = summarizeTaskDeliverables(task.deliverables);
   // The selected month: its target / done for monthly items, plus what's
@@ -613,10 +614,7 @@ const SORTS = [
   { id: "services", label: "Most services" },
 ];
 
-const serviceTitle = (task) => {
-  const contact = task.clientId?.clientName || "";
-  return contact && task.title?.startsWith(`${contact}: `) ? task.title.slice(contact.length + 2) : task.title;
-};
+const serviceTitle = taskServiceTitle;
 
 function ProgressBar({ done, total, color = "#16a34a" }) {
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;

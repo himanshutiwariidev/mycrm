@@ -29,6 +29,7 @@ import { ProofButton, ProofDialog, proofsForTaskItem, useDeliverableProofs } fro
 import { ClientReportsDialog } from "../components/ClientMonthlyReports";
 import DateInput from "../components/DateInput";
 import SmoReports from "../components/SmoReports";
+import { taskCompanyName, taskDisplayTitle } from "../utils/taskTitle";
 
 // SMO Reports is not launched yet: the sidebar button is shown greyed out and
 // can't be opened. Set this to true to enable the feature.
@@ -716,7 +717,7 @@ await API.patch(
                           <div key={task._id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "13px 16px", background: T.bg, borderRadius: 12, border: `1px solid ${T.borderLight}` }}>
                             <div style={{ width: 3, alignSelf: "stretch", borderRadius: 99, background: pm.color, flexShrink: 0 }} />
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontFamily: "'Syne', sans-serif", fontWeight: 600, fontSize: 13.5, color: T.textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{task.title}</div>
+                              <div style={{ fontFamily: "'Syne', sans-serif", fontWeight: 600, fontSize: 13.5, color: T.textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{taskDisplayTitle(task)}</div>
                               <div style={{ fontSize: 11.5, color: T.textMuted, marginTop: 3, display: "flex", alignItems: "center", gap: 5 }}>
                                 <Calendar size={11} strokeWidth={1.8} />
                                 {task.dueDate ? new Date(task.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "No due date"}
@@ -818,7 +819,7 @@ await API.patch(
                             <div style={{ flex: 1, minWidth: 0 }}>
                               {/* title row */}
                               <div style={{ display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap", marginBottom: 6 }}>
-                                <h3 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 600, fontSize: 15, color: T.textPrimary }}>{task.title}</h3>
+                                <h3 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 600, fontSize: 15, color: T.textPrimary }}>{taskDisplayTitle(task)}</h3>
                                 <span style={{ fontSize: 10, fontWeight: 700, padding: "3px 9px", borderRadius: 5, color: pm.color, background: pm.bg, border: `1px solid ${pm.border}`, letterSpacing: ".07em", textTransform: "uppercase" }}>{pm.label}</span>
                                 {isOverdue && (
                                   <span style={{ fontSize: 10, fontWeight: 700, padding: "3px 9px", borderRadius: 5, color: T.red, background: T.redBg, border: `1px solid ${T.redBorder}`, letterSpacing: ".07em", textTransform: "uppercase" }}>Overdue</span>
@@ -828,7 +829,7 @@ await API.patch(
                               {/* contract/client origin */}
                               {task.contractId && (
                                 <div style={{ fontSize: 11.5, color: T.textMuted, marginBottom: 10 }}>
-                                  Contract: <span style={{ color: T.brand, fontWeight: 600 }}>{task.clientId?.clientName}</span>
+                                  Contract: <span style={{ color: T.brand, fontWeight: 600 }}>{taskCompanyName(task)}</span>
                                   {task.contractId?.projectName && <> &middot; <span style={{ color: T.brand, fontWeight: 600 }}>{task.contractId.projectName}</span></>}
                                 </div>
                               )}
