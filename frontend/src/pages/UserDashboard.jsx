@@ -29,7 +29,7 @@ import { ProofButton, ProofDialog, proofsForTaskItem, useDeliverableProofs } fro
 import { ClientReportsDialog } from "../components/ClientMonthlyReports";
 import DateInput from "../components/DateInput";
 import SmoReports from "../components/SmoReports";
-import { taskCompanyName, taskDisplayTitle } from "../utils/taskTitle";
+import { taskCompanyName, taskDisplayTitle, taskServiceTitle } from "../utils/taskTitle";
 
 // SMO Reports is not launched yet: the sidebar button is shown greyed out and
 // can't be opened. Set this to true to enable the feature.
@@ -320,6 +320,8 @@ export default function UserDashboard() {
   const [proofTarget, setProofTarget] = useState(null); // { task, item, period }
   // Month-by-month deliverables: the month being viewed in My Tasks.
   const [month, setMonth] = useState(() => currentMonthKey());
+  // My Tasks: which client cards are open (clientId -> true).
+  const [openTaskClients, setOpenTaskClients] = useState({});
   const [leaves, setLeaves] = useState([]);
   const [leaveForm, setLeaveForm] = useState({ fromDate: "", toDate: "", reason: "" });
   const [submittingLeave, setSubmittingLeave] = useState(false);
@@ -798,7 +800,8 @@ await API.patch(
                         </div>
                       );
                     })()}
-                    {tasks.map((task, i) => {
+                    {(() => {
+                      const renderTask = (task, i, inGroup = false) => {
                       const sm = STATUS[task.status] || STATUS.pending;
                       const pm = PRIORITY[task.priority] || PRIORITY.medium;
                       const isOverdue = task.dueDate && task.status !== "completed" && new Date(task.dueDate) < new Date();
@@ -819,7 +822,7 @@ await API.patch(
                             <div style={{ flex: 1, minWidth: 0 }}>
                               {/* title row */}
                               <div style={{ display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap", marginBottom: 6 }}>
-                                <h3 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 600, fontSize: 15, color: T.textPrimary }}>{taskDisplayTitle(task)}</h3>
+                                <h3 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 600, fontSize: 15, color: T.textPrimary }}>{inGroup ? taskServiceTitle(task) : taskDisplayTitle(task)}</h3>
                                 <span style={{ fontSize: 10, fontWeight: 700, padding: "3px 9px", borderRadius: 5, color: pm.color, background: pm.bg, border: `1px solid ${pm.border}`, letterSpacing: ".07em", textTransform: "uppercase" }}>{pm.label}</span>
                                 {isOverdue && (
                                   <span style={{ fontSize: 10, fontWeight: 700, padding: "3px 9px", borderRadius: 5, color: T.red, background: T.redBg, border: `1px solid ${T.redBorder}`, letterSpacing: ".07em", textTransform: "uppercase" }}>Overdue</span>
@@ -971,7 +974,69 @@ await API.patch(
                           </div>
                         </div>
                       );
-                    })}
+                      };
+
+                      // One card per client: a client's several services sit inside it
+                      // (click to open). Tasks without a client stay as they are.
+                      const groups = [];
+                      const byClient = new Map();
+                      tasks.forEach((t) => {
+                        const id = t.clientId?._id;
+                        if (!id) { groups.push({ key: t._id, single: t }); return; }
+                        if (!byClient.has(id)) {
+                          const g = { key: id, name: taskCompanyName(t), contact: t.clientId?.companyName ? t.clientId?.clientName : "", tasks: [] };
+                          byClient.set(id, g);
+                          groups.push(g);
+                        }
+                        byClient.get(id).tasks.push(t);
+                      });
+                      const monthIsPast = month < currentMonthKey();
+
+                      return groups.map((g, gi) => {
+                        if (g.single) return renderTask(g.single, gi);
+                        const open = Boolean(openTaskClients[g.key]);
+                        let done = 0; let target = 0; let backlog = 0;
+                        g.tasks.forEach((t) => {
+                          if (!t.deliverables?.length) return;
+                          const v = taskMonthView(t, month);
+                          if (v.inRange) { done += v.done; target += v.target; }
+                          backlog += v.backlogTotal || 0;
+                        });
+                        const left = Math.max(0, target - done);
+                        const pct = target ? Math.round((done / target) * 100) : null;
+                        const initials = g.name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("") || "?";
+                        return (
+                          <div key={g.key} className="task-card card-in" data-client-task-group={g.name} style={{ background: T.card, border: `1.5px solid ${open ? T.brand : T.border}`, borderRadius: 16, animationDelay: `${gi * 35}ms`, boxShadow: "0 1px 3px rgba(0,0,0,.04)", overflow: "hidden" }}>
+                            <button type="button" aria-expanded={open} onClick={() => setOpenTaskClients((prev) => ({ ...prev, [g.key]: !prev[g.key] }))}
+                              style={{ display: "flex", alignItems: "center", gap: 14, width: "100%", padding: "16px 20px", border: "none", background: open ? T.brandLight : "transparent", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
+                              <span style={{ width: 44, height: 44, borderRadius: 12, display: "grid", placeItems: "center", flexShrink: 0, background: "linear-gradient(135deg, #2563eb, #1d4ed8)", color: "#fff", fontWeight: 800, fontSize: 15 }}>{initials}</span>
+                              <span style={{ flex: 1, minWidth: 0 }}>
+                                <span style={{ display: "block", fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 15.5, color: T.textPrimary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</span>
+                                <span style={{ display: "block", fontSize: 12, color: T.textMuted, marginTop: 2 }}>
+                                  {g.tasks.length} service{g.tasks.length === 1 ? "" : "s"}{g.contact ? ` · ${g.contact}` : ""}
+                                </span>
+                              </span>
+                              <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                                {target > 0 && (
+                                  <span style={{ fontSize: 11.5, fontWeight: 700, padding: "4px 10px", borderRadius: 99, color: done >= target ? T.green : T.brand, background: done >= target ? T.greenBg : "#fff", border: `1px solid ${done >= target ? T.green : T.brand}30` }}>
+                                    {done}/{target} done{pct !== null ? ` · ${pct}%` : ""}
+                                  </span>
+                                )}
+                                {left > 0 && <span style={{ fontSize: 11.5, fontWeight: 700, padding: "4px 10px", borderRadius: 99, color: monthIsPast ? T.red : "#c2410c", background: monthIsPast ? T.redBg : "#fff7ed" }}>{left} {monthIsPast ? "pending" : "left"}</span>}
+                                {backlog > 0 && <span style={{ fontSize: 11.5, fontWeight: 700, padding: "4px 10px", borderRadius: 99, color: T.red, background: T.redBg }}>{backlog} overdue</span>}
+                                {target === 0 && backlog === 0 && <span style={{ fontSize: 11.5, color: T.textMuted }}>Nothing due in {monthLabel(month)}</span>}
+                                <ChevronDown size={18} color={T.textMuted} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .15s", flexShrink: 0 }} />
+                              </span>
+                            </button>
+                            {open && (
+                              <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "4px 14px 14px", background: T.brandLight }}>
+                                {g.tasks.map((t, i) => renderTask(t, i, true))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      });
+                    })()}
                   </div>
                 )}
 
