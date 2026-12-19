@@ -1,3 +1,10 @@
+// The business runs on Indian time. Every "this month / today" the server
+// works out (Client Payments, targets, sales dashboards, …) must use IST, not
+// the VPS's own clock (UTC): a payment dated 1 December IST is stored as
+// 30 Nov 18:30 UTC and would otherwise land in November. Set before anything
+// else touches a Date.
+process.env.TZ = "Asia/Kolkata";
+
 const express = require("express");
 const cors = require("cors");
 const http = require("http");
