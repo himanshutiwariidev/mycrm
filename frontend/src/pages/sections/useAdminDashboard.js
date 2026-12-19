@@ -12,6 +12,7 @@ const USER_EMPTY_FORM = {
   email: "",
   password: "",
   role: "user",
+  reportsTo: "",
   empCode: "",
   phone: "",
   bloodGroup: "",
@@ -46,7 +47,11 @@ import {
 export default function useAdminDashboard() {
   const navigate = useNavigate();
 
-  const [users, setUsers] = useState([]);
+  // Everyone, including deactivated IDs ("old employees") — only the Users
+  // section and records like letters/payroll history need those.
+  const [allUsers, setUsers] = useState([]);
+  // What every picker, list and count uses: deactivated IDs are left out.
+  const users = useMemo(() => allUsers.filter((u) => u.isActive !== false), [allUsers]);
   const [tasksState, setTasks] = useState([]);
   const [clients, setClients] = useState([]);
   const [projectsState, setProjects] = useState([]);
@@ -535,6 +540,7 @@ export default function useAdminDashboard() {
       name: user.name || "",
       email: user.email || "",
       role: user.role || "user",
+      reportsTo: user.reportsTo || "",
       password: "",
       empCode: user.empCode || "",
       phone: user.phone || "",
@@ -572,6 +578,9 @@ export default function useAdminDashboard() {
     if (name !== (editUser.name || "")) payload.name = name;
     if (email.toLowerCase() !== (editUser.email || "").toLowerCase()) payload.email = email;
     if (editUserForm.role !== editUser.role) payload.role = editUserForm.role;
+    // Team (Branch Sales Manager) — only meaningful for sales people / telecallers.
+    const nextTeam = ["sales", "telecaller"].includes(editUserForm.role) ? editUserForm.reportsTo || "" : "";
+    if (nextTeam !== String(editUser.reportsTo || "")) payload.reportsTo = nextTeam || null;
     if (editUserForm.password) payload.password = editUserForm.password;
 
     const strFields = ["empCode", "phone", "bloodGroup", "emergencyContact", "address", "pan", "aadhar", "bankAccount", "designation", "department", "remarks"];
@@ -920,7 +929,7 @@ export default function useAdminDashboard() {
   }, [tab, tabAllowed, defaultTab]);
 
   return {
-    users, tasks, clients, projects, contracts, reminders, expenses, meetings, activityLog, dashboardStats,
+    users, allUsers, tasks, clients, projects, contracts, reminders, expenses, meetings, activityLog, dashboardStats,
     // Never render a section this role can't open — not even for the first
     // paint before the effect above switches to the default.
     tab: tabAllowed ? tab : defaultTab, setTab, salaryPaidCount, busy, toast, setToast, showPw, setShowPw,

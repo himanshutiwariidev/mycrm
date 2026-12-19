@@ -21,7 +21,7 @@ import ContractBuilderPage from "./features/contract-builder/pages/ContractBuild
 // old session that still says "salesmanager" is moved over on load.
 if (localStorage.getItem("role") === "salesmanager") localStorage.setItem("role", "manager");
 
-const CLIENTS_HOME = { admin: "/admin?tab=clients", manager: "/manager?tab=clients", sales: "/sales?view=clients", user: "/dashboard?tab=clients" };
+const CLIENTS_HOME = { admin: "/admin?tab=clients", manager: "/manager?tab=clients", sales: "/sales?view=clients", bsm: "/sales?view=clients", user: "/dashboard?tab=clients" };
 function ClientsHome() {
   return <Navigate to={CLIENTS_HOME[localStorage.getItem("role")] || "/"} replace />;
 }
@@ -44,7 +44,7 @@ function App() {
         <Route
           path="/clients/:clientId/contracts/new"
           element={
-            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "user"]}>
+            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "bsm", "user"]}>
               <ContractBuilderPage />
             </ProtectedRoute>
           }
@@ -53,7 +53,7 @@ function App() {
         <Route
           path="/clients/:clientId/contracts/:contractId/edit"
           element={
-            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "user"]}>
+            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "bsm", "user"]}>
               <ContractBuilderPage />
             </ProtectedRoute>
           }
@@ -80,7 +80,7 @@ function App() {
         <Route
           path="/clients"
           element={
-            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "user"]}>
+            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "bsm", "user"]}>
               <ClientsHome />
             </ProtectedRoute>
           }
@@ -89,7 +89,7 @@ function App() {
         <Route
           path="/clients/:clientId"
           element={
-            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "user"]}>
+            <ProtectedRoute roles={["admin", "manager", "salesmanager", "sales", "bsm", "user"]}>
               <ClientDetailPage />
             </ProtectedRoute>
           }
@@ -125,7 +125,7 @@ function App() {
         <Route
           path="/sales"
           element={
-            <ProtectedRoute role="sales">
+            <ProtectedRoute roles={["sales", "bsm"]}>
               <SalesDashboard />
             </ProtectedRoute>
           }

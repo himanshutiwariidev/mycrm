@@ -17,7 +17,7 @@ const handleValidationErrors = (req, res, next) => {
 };
 
 
-const VALID_USER_ROLES = ["user", "hr", "sales", "client", "manager", "telecaller", "salesmanager"];
+const VALID_USER_ROLES = ["user", "hr", "sales", "client", "manager", "telecaller", "salesmanager", "bsm"];
 
 // Names: letters in any language (e.g. Hindi), spaces and ' . , - ( ).
 // Parentheses allow labels like "Priya Nair (Demo)"; still no digits, <, > etc.

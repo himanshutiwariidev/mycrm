@@ -16,10 +16,13 @@ const clientService = require("../services/clientService");
 const { computeDeliverableStats, decorateContract } = require("../utils/deliverableStats");
 const { logActivity } = require("../utils/activityLogger");
 const { getOwnedClientIds, clientFilterFor, privateOwnerIds } = require("../middleware/clientOwnership");
+const { isBsm, inTeam } = require("../utils/team");
 const { isKnownCategory } = require("./clientCategoryController");
 
 // A sales manager / branch manager can't hand a client to a super admin (those clients are hidden from them).
 async function salesPersonOffLimits(user, salesPersonId) {
+  // A Branch Sales Manager may only hand a client to themself or their own sales people.
+  if (isBsm(user)) return !salesPersonId || !(await inTeam(user.id, salesPersonId, ["sales"]));
   if (!["salesmanager", "manager"].includes(user.role) || !salesPersonId) return false;
   return (await privateOwnerIds()).some((id) => String(id) === String(salesPersonId));
 }
@@ -75,7 +78,7 @@ exports.createClient = async (req, res) => {
       return res.status(400).json({ message: "Choose a category from the list, or add it with +" });
     }
 
-    const assignedSalesPerson = req.user.role === "sales" ? req.user.id : salesPerson;
+    const assignedSalesPerson = req.user.role === "sales" || (isBsm(req.user) && !salesPerson) ? req.user.id : salesPerson;
     const resolvedSalesPerson = await resolveSalesPersonFields(assignedSalesPerson);
     if (await salesPersonOffLimits(req.user, resolvedSalesPerson.salesPerson)) {
       return res.status(403).json({ message: "Choose a sales person from the sales team" });
@@ -181,6 +184,9 @@ exports.getClientById = async (req, res) => {
     }
 
     if (req.user.role === "sales" && String(client.salesPerson?._id) !== req.user.id) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    if (isBsm(req.user) && !(client.salesPerson?._id && (await inTeam(req.user.id, client.salesPerson._id, ["sales"])))) {
       return res.status(403).json({ message: "Access denied" });
     }
     if (req.user.role === "user" && String(client.assignedUser?._id) !== req.user.id) {
@@ -916,7 +922,7 @@ const matchServiceCategory = (text) => {
 };
 
 const resolveImportSalesPerson = async (value, currentUser) => {
-  if (currentUser.role === "sales") return { salesPerson: currentUser.id, salesPersonName: undefined };
+  if (currentUser.role === "sales" || isBsm(currentUser)) return { salesPerson: currentUser.id, salesPersonName: undefined };
   const text = normalizeImportText(value);
   if (!text) return { salesPerson: undefined, salesPersonName: undefined };
   const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

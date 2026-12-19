@@ -394,7 +394,7 @@ export default function ClientDetailPage() {
     client.leadSource, salesName, addressLine,
   ].filter((v) => !v).length;
   // Emailing the client (payment / renewal reminders, monthly reports): the sales side.
-  const canEmailClient = ["admin", "manager", "salesmanager", "sales"].includes(userRole);
+  const canEmailClient = ["admin", "manager", "salesmanager", "sales", "bsm"].includes(userRole);
   const sectionNav = [
     { id: "contracts", label: "Contracts", count: contracts.length },
     { id: "deliverables", label: "Deliverables", count: groupedDeliverables.length },

@@ -6,7 +6,7 @@ const { requireRole } = require("../middleware/roleAccess");
 
 // Daily work reports.
 // Employees (every staff role) submit and see their own.
-const STAFF = ["user", "hr", "sales", "salesmanager", "telecaller", "manager"];
+const STAFF = ["user", "hr", "sales", "salesmanager", "telecaller", "manager", "bsm"];
 router.get("/mine", authMiddleware, requireRole(...STAFF), c.myReports);
 router.post("/", authMiddleware, requireRole(...STAFF), c.uploadMiddleware, c.saveMyReport);
 // Only the super admin sees everyone's reports.

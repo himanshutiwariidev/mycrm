@@ -356,7 +356,8 @@ export default function SalesOverviewSection({ salesPersonId, title, subtitle } 
     setLoading(true);
     setError("");
     try {
-      const params = { ...(salesPersonId ? { salesPerson: salesPersonId } : {}), ...(from ? { from, to } : {}) };
+      // "" = the whole team ("scope=team" — a Branch Sales Manager's own team; ignored for the branch manager).
+      const params = { ...(salesPersonId ? { salesPerson: salesPersonId } : managerView ? { scope: "team" } : {}), ...(from ? { from, to } : {}) };
       const response = await getSalesDashboard(Object.keys(params).length ? params : undefined);
       setData(response.data);
     } catch (err) {
@@ -364,7 +365,7 @@ export default function SalesOverviewSection({ salesPersonId, title, subtitle } 
     } finally {
       setLoading(false);
     }
-  }, [salesPersonId, from, to]);
+  }, [salesPersonId, managerView, from, to]);
 
   useEffect(() => { load(); }, [load]);
 

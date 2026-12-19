@@ -2,6 +2,7 @@ import React from "react";
 import { Eye, EyeOff, Lock, Mail, Shield, User, UserPlus } from "lucide-react";
 import { FieldIcon, FormField, T, baseInp } from "./shared";
 import UserProfileFields from "./UserProfileFields";
+import ReportsToField from "./ReportsToField";
 
 export default function CreateUserSection({
   userForm,
@@ -10,6 +11,7 @@ export default function CreateUserSection({
   busy = false,
   showPw,
   setShowPw,
+  users = [],
 }) {
   // Admin and branch manager can create every role (never "admin" itself —
   // the server refuses it); HR can't create manager / sales manager accounts.
@@ -39,12 +41,14 @@ export default function CreateUserSection({
                 >
                   <option value="user">User</option>
                   {canGrantManagers && <option value="manager">Branch Manager</option>}
+                  {canGrantManagers && <option value="bsm">Branch Sales Manager</option>}
                   <option value="hr">HR</option>
                   <option value="sales">Sales</option>
                   <option value="telecaller">Telecaller</option>
                 </select>
               </div>
             </FormField>
+            <ReportsToField form={userForm} setForm={setUserForm} users={users} />
             <FormField label="Email Address" span2>
               <div style={{ position: "relative" }}><FieldIcon icon={Mail} /><input className="inp" style={baseInp} type="email" placeholder="john@example.com" value={userForm.email} onChange={e => setUserForm({ ...userForm, email: e.target.value })} required /></div>
             </FormField>

@@ -108,6 +108,7 @@ async function canAccessClient(user, clientId) {
   const client = await Client.findById(clientId).select("salesPerson assignedUser").lean();
   if (!client) return false;
   if (user.role === "sales") return String(client.salesPerson || "") === String(user.id);
+  if (user.role === "bsm") return Boolean(client.salesPerson) && require("../utils/team").inTeam(user.id, client.salesPerson, ["sales"]);
   if (user.role === "user") {
     return String(client.assignedUser || "") === String(user.id) || Boolean(await Task.exists({ clientId, assignedTo: user.id }));
   }

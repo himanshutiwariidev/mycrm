@@ -11,7 +11,7 @@ const User = require("../models/User");
 const FILE_DIR = path.join(__dirname, "../storage/daily-reports"); // private: backend/storage is never served or committed
 const MAX_FILES_PER_REPORT = 10;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const STAFF_ROLES = ["user", "hr", "sales", "salesmanager", "telecaller", "manager"];
+const STAFF_ROLES = ["user", "hr", "sales", "salesmanager", "telecaller", "manager", "bsm"];
 
 // What a file must start with to be accepted (type is checked by content, not name).
 const SIGNATURES = {

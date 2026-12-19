@@ -6,6 +6,7 @@ const Meeting = require("../models/Meeting");
 const ClientVisit = require("../models/ClientVisit");
 const mongoose = require("mongoose");
 const { hiddenClientIds } = require("../middleware/clientOwnership");
+const { isBsm, teamSellerIds, teamTelecallerIds, inTeam } = require("../utils/team");
 const { computeDeliverableStats } = require("../utils/deliverableStats");
 const { SERVICE_CATEGORY_LABELS } = require("../utils/pricingHelpers");
 const { collectedOf, writtenOffOf } = require("../utils/paymentTaxes");
@@ -31,13 +32,23 @@ function serviceNames(contract) {
 async function salesScope(req) {
   if (req.user.role === "sales") return { filter: { salesPerson: req.user.id } };
   const requested = req.query.salesPerson;
+  // Branch Sales Manager: their own book by default (their own dashboard),
+  // ?scope=team for the whole team, ?salesPerson=<id> for one team member.
+  if (isBsm(req.user)) {
+    if (requested) {
+      if (!(await inTeam(req.user.id, requested, ["sales"]))) return { error: "Sales person not found in your team" };
+      return { filter: { salesPerson: requested } };
+    }
+    if (req.query.scope === "team") return { filter: { salesPerson: { $in: await teamSellerIds(req.user.id) } }, team: true };
+    return { filter: { salesPerson: req.user.id } };
+  }
   if (requested) {
-    if (!mongoose.isValidObjectId(requested) || !(await User.exists({ _id: requested, role: "sales" }))) {
+    if (!mongoose.isValidObjectId(requested) || !(await User.exists({ _id: requested, role: { $in: ["sales", "bsm"] } }))) {
       return { error: "Sales person not found" };
     }
     return { filter: { salesPerson: requested } };
   }
-  const team = await User.distinct("_id", { role: "sales" });
+  const team = await User.distinct("_id", { role: { $in: ["sales", "bsm"] } });
   return { filter: { salesPerson: { $in: team } }, team: true };
 }
 
@@ -308,8 +319,17 @@ exports.getSalesTeam = async (req, res) => {
     const { from, to } = period;
     const today = startOfDay(new Date());
 
-    const salesUsers = await User.find({ role: "sales" }).select("name email isActive").sort({ name: 1 }).lean();
+    // Branch Sales Manager: themself + their own sales people. Otherwise every
+    // seller (sales people and branch sales managers, who sell too).
+    const bsm = isBsm(req.user);
+    const salesUsers = bsm
+      ? await User.find({ _id: { $in: await teamSellerIds(req.user.id) }, isActive: { $ne: false } }).select("name email role isActive reportsTo").populate("reportsTo", "name").lean()
+        .then((rows) => rows.sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === "bsm" ? -1 : 1)))
+      : await User.find({ role: { $in: ["sales", "bsm"] }, isActive: { $ne: false } }).select("name email role isActive reportsTo").populate("reportsTo", "name").sort({ name: 1 }).lean();
     const ids = salesUsers.map((u) => u._id);
+    const unassignedFilter = bsm
+      ? Promise.resolve({ createdBy: { $in: await teamTelecallerIds(req.user.id) } })
+      : hiddenClientIds(req.user).then((hidden) => ({ clientId: { $nin: hidden } }));
 
     const [clients, meetingRows, visitRows, unassignedMeetings] = await Promise.all([
       Client.find({ salesPerson: { $in: ids } }).select("_id salesPerson status").lean(),
@@ -329,7 +349,7 @@ exports.getSalesTeam = async (req, res) => {
         { $match: { salesPerson: { $in: ids }, "checkIn.at": { $gte: from, $lte: to } } },
         { $group: { _id: "$salesPerson", n: { $sum: 1 } } },
       ]),
-      hiddenClientIds(req.user).then((hidden) => Meeting.countDocuments({ kind: "client", salesPerson: null, status: "scheduled", clientId: { $nin: hidden } })),
+      unassignedFilter.then((f) => Meeting.countDocuments({ kind: "client", salesPerson: null, status: "scheduled", ...f })),
     ]);
 
     const ownerOf = new Map(clients.map((c) => [String(c._id), String(c.salesPerson)]));
@@ -337,7 +357,7 @@ exports.getSalesTeam = async (req, res) => {
       .select("clientId projectAmount payments badDebt nextDueDate createdAt").lean();
 
     const rows = new Map(salesUsers.map((u) => [String(u._id), {
-      salesPerson: { _id: u._id, name: u.name, email: u.email, isActive: u.isActive !== false },
+      salesPerson: { _id: u._id, name: u.name, email: u.email, isActive: u.isActive !== false, role: u.role, teamOf: u.role === "bsm" ? null : u.reportsTo?.name || null },
       clients: 0, convertedClients: 0, contracts: 0, booked: 0, collected: 0, outstanding: 0, overdue: 0,
       meetingsUpcoming: 0, meetingsPendingUpdate: 0, meetingsCompleted: 0, meetingsConverted: 0, visits: 0,
     }]));

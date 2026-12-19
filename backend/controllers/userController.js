@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const { normalizeRole } = require("../utils/roles");
 const crypto = require("crypto");
@@ -107,8 +108,20 @@ const SESSION_TTL = "3650d";
 const BCRYPT_ROUNDS = 12;
 
 // Roles only an admin may hand out.
-const ADMIN_GRANTED_ROLES = ["manager", "salesmanager"];
+const ADMIN_GRANTED_ROLES = ["manager", "salesmanager", "bsm"];
 const GRANTS_MANAGER_ROLES = ["admin", "manager"];
+
+/**
+ * `reportsTo` for a user of `role`: the active Branch Sales Manager they work
+ * under (sales people and telecallers only; anyone else → null).
+ * Returns { value } or { error }.
+ */
+async function resolveReportsTo(role, raw) {
+  if (!["sales", "telecaller"].includes(role) || !raw) return { value: null };
+  if (!mongoose.isValidObjectId(raw)) return { error: "Choose a valid branch sales manager" };
+  const bsm = await User.exists({ _id: raw, role: "bsm", isActive: { $ne: false } });
+  return bsm ? { value: raw } : { error: "That branch sales manager isn't available" };
+}
 
 /** A branch manager may manage every account except a super admin's. */
 async function managerBlocked(req, targetId) {
@@ -136,6 +149,9 @@ exports.createUser = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: "User already exists" });
   }
 
+  const reportsTo = await resolveReportsTo(resolvedRole, req.body.reportsTo);
+  if (reportsTo.error) return res.status(400).json({ message: reportsTo.error });
+
   const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
   const profileFields = pickProfileFields(req.body);
 
@@ -145,6 +161,7 @@ exports.createUser = asyncHandler(async (req, res) => {
     password: hashedPassword,
     role: resolvedRole,
     ...profileFields,
+    reportsTo: reportsTo.value,
   });
 
   const safeUser = created.toObject();
@@ -183,6 +200,12 @@ exports.getUsersByRole = asyncHandler(async (req, res) => {
     return res.status(403).json({ message: "Access denied" });
   }
 
+  // A Branch Sales Manager picking a client's sales person: themself + their own sales people.
+  if (req.user.role === "bsm") {
+    const users = await User.find({ $or: [{ _id: req.user.id }, { role: "sales", reportsTo: req.user.id }], isActive: true }).select("-password");
+    return res.json(users.sort((a, b) => (String(a._id) === String(req.user.id) ? -1 : String(b._id) === String(req.user.id) ? 1 : a.name.localeCompare(b.name))));
+  }
+
   const users = await User.find({ role, isActive: true }).select("-password");
   return res.json(users);
 });
@@ -192,6 +215,8 @@ exports.deleteUser = asyncHandler(async (req, res) => {
   if (await managerBlocked(req, req.params.id)) return res.status(403).json({ message: MANAGER_DENIED });
 
   const deleted = await User.findByIdAndDelete(req.params.id);
+  // A deleted branch sales manager's people are left without a team (re-assign them).
+  if (deleted?.role === "bsm") await User.updateMany({ reportsTo: deleted._id }, { $set: { reportsTo: null } });
   if (deleted?.photo) userPhotoUpload.removeFile(deleted.photo);
   if (deleted?.aadharDoc?.filename) removeUserDocFile(deleted.aadharDoc.filename);
   if (deleted?.panDoc?.filename) removeUserDocFile(deleted.panDoc.filename);
@@ -212,6 +237,20 @@ exports.updateUser = asyncHandler(async (req, res) => {
 
   if (updatePayload.email) {
     updatePayload.email = String(updatePayload.email).trim().toLowerCase();
+  }
+
+  // Team (Branch Sales Manager) — re-checked whenever the role or the team changes.
+  if (updatePayload.reportsTo !== undefined || updatePayload.role) {
+    const current = await User.findById(req.params.id).select("role reportsTo").lean();
+    if (!current) return res.status(404).json({ message: "User not found" });
+    const role = updatePayload.role || current.role;
+    const wanted = updatePayload.reportsTo !== undefined ? updatePayload.reportsTo : current.reportsTo;
+    const reportsTo = await resolveReportsTo(role, wanted);
+    if (reportsTo.error) return res.status(400).json({ message: reportsTo.error });
+    if (String(wanted || "") === String(req.params.id)) return res.status(400).json({ message: "Someone can't be in their own team" });
+    updatePayload.reportsTo = reportsTo.value;
+    // A branch sales manager moved to another role leaves their team without a manager.
+    if (current.role === "bsm" && role !== "bsm") await User.updateMany({ reportsTo: req.params.id }, { $set: { reportsTo: null } });
   }
 
   if (updatePayload.password) {

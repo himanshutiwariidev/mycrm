@@ -12,6 +12,7 @@ import "./UsersSection.css";
 const ROLE_OPTIONS = [
   { value: "all", label: "All Roles" },
   { value: "manager", label: "Branch Manager" },
+  { value: "bsm", label: "Branch Sales Manager" },
   { value: "hr", label: "HR" },
   { value: "sales", label: "Sales" },
   { value: "telecaller", label: "Telecaller" },
@@ -99,6 +100,8 @@ function UserCardMenu({ user, isOpen, onToggle, onClose, onEdit, onToggleStatus,
 export default function UsersSection({ users, setTab, openEditUser, setDeleteUser, onToggleUserStatus }) {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
+  // "current" = active IDs; "old" = deactivated IDs (old employees).
+  const [group, setGroup] = useState("current");
   const [view, setView] = useState("grid");
   const [page, setPage] = useState(1);
   const [selectedUser, setSelectedUser] = useState(null);
@@ -127,10 +130,16 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
 
   const resetAnd = (setter) => (val) => { setter(val); setPage(1); };
 
-  const visibleUsers = useMemo(
+  const members = useMemo(
     () => users.filter((u) => !["admin", "superadmin"].includes(String(u.role || "").toLowerCase())),
     [users]
   );
+  const currentUsers = useMemo(() => members.filter((u) => u.isActive !== false), [members]);
+  // Branch Sales Manager teams: who a person reports to, and how big a manager's team is.
+  const managerName = (id) => users.find((u) => u._id === id)?.name || "";
+  const teamSize = (id) => users.filter((u) => u.reportsTo === id && u.isActive !== false).length;
+  const oldUsers = useMemo(() => members.filter((u) => u.isActive === false), [members]);
+  const visibleUsers = group === "old" ? oldUsers : currentUsers;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -158,12 +167,34 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
     <div className="fade-up">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 14 }}>
         <div>
-          <h2 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 19, color: T.textPrimary }}>All Users</h2>
-          <p style={{ fontSize: 12.5, color: T.textMuted, marginTop: 3 }}>{visibleUsers.length} registered member{visibleUsers.length !== 1 ? "s" : ""} · Click any ID card to view full details</p>
+          <h2 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 19, color: T.textPrimary }}>{group === "old" ? "Old Employees" : "All Users"}</h2>
+          <p style={{ fontSize: 12.5, color: T.textMuted, marginTop: 3 }}>
+            {group === "old"
+              ? `${oldUsers.length} deactivated ID${oldUsers.length !== 1 ? "s" : ""} · Use "Mark Active" in the card menu to bring someone back`
+              : `${currentUsers.length} active member${currentUsers.length !== 1 ? "s" : ""} · Click any ID card to view full details`}
+          </p>
         </div>
         <button className="pri-btn" onClick={() => setTab("createUser")} style={{ display: "flex", alignItems: "center", gap: 7, padding: "9px 18px", background: "linear-gradient(135deg, #f7931e, #e8590c)", color: "#fff", borderRadius: 10, fontSize: 13, fontWeight: 600 }}>
           <UserPlus size={15} strokeWidth={2} /> New User
         </button>
+      </div>
+
+      {/* ── Current / old employees ── */}
+      <div role="tablist" style={{ display: "inline-flex", gap: 4, padding: 4, marginBottom: 16, background: "#f1f5f9", borderRadius: 12 }}>
+        {[
+          { id: "current", label: "Current Employees", count: currentUsers.length },
+          { id: "old", label: "Old Employees", count: oldUsers.length },
+        ].map((g) => {
+          const on = group === g.id;
+          return (
+            <button key={g.id} type="button" role="tab" aria-selected={on} onClick={() => { setGroup(g.id); setPage(1); setSelectedUser(null); }}
+              style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 16px", border: "none", borderRadius: 9, cursor: "pointer", fontSize: 13, fontWeight: 600, fontFamily: "inherit", whiteSpace: "nowrap",
+                background: on ? "#fff" : "transparent", color: on ? T.textPrimary : T.textMuted, boxShadow: on ? "0 1px 3px rgba(0,0,0,.08)" : "none" }}>
+              {g.label}
+              <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 8px", borderRadius: 99, background: on ? (g.id === "old" ? "#fee2e2" : "#fff4e6") : "#e2e8f0", color: on ? (g.id === "old" ? "#dc2626" : "#f7931e") : T.textMuted }}>{g.count}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* ── Toolbar ── */}
@@ -200,7 +231,7 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
       {filtered.length === 0 ? (
         <div style={{ textAlign: "center", padding: "80px 0" }}>
           <Users size={48} strokeWidth={1} color={T.textMuted} style={{ margin: "0 auto 16px", display: "block" }} />
-          <p style={{ fontFamily: "'Syne', sans-serif", fontSize: 17, color: T.textSecondary }}>No users match your filters</p>
+          <p style={{ fontFamily: "'Syne', sans-serif", fontSize: 17, color: T.textSecondary }}>{group === "old" && oldUsers.length === 0 ? "No old employees — deactivated IDs show up here" : "No users match your filters"}</p>
         </div>
       ) : view === "grid" ? (
         <div className="emp-grid">
@@ -249,6 +280,14 @@ export default function UsersSection({ users, setTab, openEditUser, setDeleteUse
                 <div style={{ fontSize: 11.5, color: T.textMuted, marginTop: 2 }}>
                   {[user.designation, user.department, user.email].filter(Boolean).join(" · ")}
                 </div>
+                {user.reportsTo && managerName(user.reportsTo) && (
+                  <div style={{ fontSize: 11.5, color: "#7c3aed", marginTop: 2 }}>Team: {managerName(user.reportsTo)}</div>
+                )}
+                {user.role === "bsm" && (
+                  <div style={{ fontSize: 11.5, color: "#7c3aed", marginTop: 2 }}>
+                    {teamSize(user._id)} in team
+                  </div>
+                )}
               </div>
               {user.isActive === false && (
                 <span style={{ fontSize: 10, fontWeight: 700, padding: "3px 9px", borderRadius: 99, background: "#fee2e2", color: "#dc2626", border: "1px solid #fecaca", flexShrink: 0 }}>

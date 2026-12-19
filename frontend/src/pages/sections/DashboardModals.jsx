@@ -14,6 +14,7 @@ import {
   fmtCurrency,
 } from "./shared";
 import UserProfileFields from "./UserProfileFields";
+import ReportsToField from "./ReportsToField";
 import DateInput from "../../components/DateInput";
 
 export default function DashboardModals({
@@ -93,6 +94,7 @@ export default function DashboardModals({
                     {editUser.role === "admin" && <option value="admin">Admin</option>}
                     <option value="user">User</option>
                     <option value="manager">Branch Manager</option>
+                    <option value="bsm">Branch Sales Manager</option>
                     <option value="hr">HR</option>
                     <option value="sales">Sales</option>
                     <option value="telecaller">Telecaller</option>
@@ -100,6 +102,7 @@ export default function DashboardModals({
                   </select>
                 </div>
               </FormField>
+              <ReportsToField form={editUserForm} setForm={setEditUserForm} users={users} selfId={editUser._id} />
               <FormField label="Email Address" span2><div style={{ position: "relative" }}><FieldIcon icon={Mail} /><input className="inp" style={baseInp} type="email" placeholder="Email" value={editUserForm.email} onChange={e => setEditUserForm({ ...editUserForm, email: e.target.value })} required /></div></FormField>
               <FormField label="New Password (optional)" span2>
                 <div style={{ position: "relative" }}>

@@ -44,7 +44,7 @@ export default function SalesTeamSection({ onOpenMeetings }) {
   const [trend, setTrend] = useState([]);
   useEffect(() => {
     let alive = true;
-    getSalesDashboard().then(({ data: res }) => { if (alive) setTrend(res.trend || []); }).catch(() => {});
+    getSalesDashboard({ scope: "team" }).then(({ data: res }) => { if (alive) setTrend(res.trend || []); }).catch(() => {});
     return () => { alive = false; };
   }, []);
 
@@ -114,7 +114,7 @@ export default function SalesTeamSection({ onOpenMeetings }) {
             right={<button type="button" style={linkBtn} onClick={() => setFocus("")} data-whole-team>Whole team&apos;s book <ChevronRight size={13} /></button>}
           >
             {data.team.length === 0 ? (
-              <Empty Icon={Users}>No sales people yet — the super admin can add them under New User.</Empty>
+              <Empty Icon={Users}>{localStorage.getItem("role") === "bsm" ? "No sales people in your team yet — the branch manager adds them to your team." : "No sales people yet — the super admin can add them under New User."}</Empty>
             ) : (
               <div style={{ overflowX: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 860 }} data-team-table>
@@ -138,7 +138,9 @@ export default function SalesTeamSection({ onOpenMeetings }) {
                           <div style={{ fontWeight: 600, color: T.textPrimary }}>
                             {r.salesPerson.name}
                             {!r.salesPerson.isActive && <span style={{ marginLeft: 6, fontSize: 11, color: T.textMuted }}>(inactive)</span>}
+                            {r.salesPerson.role === "bsm" && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 99, color: "#7c3aed", background: "#f3e8ff" }}>{String(r.salesPerson._id) === localStorage.getItem("userId") ? "You · Branch Sales Manager" : "Branch Sales Manager"}</span>}
                           </div>
+                          {r.salesPerson.teamOf && <div style={{ fontSize: 11.5, color: "#7c3aed" }}>Team: {r.salesPerson.teamOf}</div>}
                           <div style={{ fontSize: 11.5, color: T.textMuted }}>{r.salesPerson.email}</div>
                         </td>
                         <td style={td({ textAlign: "right" })}>

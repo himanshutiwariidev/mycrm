@@ -47,6 +47,7 @@ const ROLE_LABELS = {
   hr: "HR",
   sales: "Sales",
   salesmanager: "Branch Manager",
+  bsm: "Branch Sales Manager",
   telecaller: "Telecaller",
 };
 
@@ -67,7 +68,7 @@ const SIDEBAR_SECTIONS = [
 // toward white keeps the same hue but lifts it enough to pop.
 export default function AdminDashboard() {
   const {
-    users, tasks, clients, projects, contracts, reminders, expenses, meetings, activityLog, dashboardStats, fetchDashboardStats,
+    users, allUsers, tasks, clients, projects, contracts, reminders, expenses, meetings, activityLog, dashboardStats, fetchDashboardStats,
     tab, setTab, toast, setToast, showPw, setShowPw, busy,
     userForm, setUserForm, taskForm, setTaskForm, expenseForm, setExpenseForm, meetingForm, setMeetingForm, projectForm, setProjectForm, projectFormTab, setProjectFormTab, projectListTab, setProjectListTab,
     editTask, setEditTask, editTaskForm, setEditTaskForm,
@@ -158,13 +159,13 @@ export default function AdminDashboard() {
           />
         );
       case "users":
-        return <UsersSection users={users} tasks={tasks} setTab={setTab} openEditUser={openEditUser} setDeleteUser={setDeleteUser} onToggleUserStatus={handleToggleUserStatus} />;
+        return <UsersSection users={allUsers} tasks={tasks} setTab={setTab} openEditUser={openEditUser} setDeleteUser={setDeleteUser} onToggleUserStatus={handleToggleUserStatus} />;
       case "salary":
-        return <SalarySection users={users} openPaySalary={openPaySalary} salaryPaidCount={salaryPaidCount} />;
+        return <SalarySection users={allUsers} openPaySalary={openPaySalary} salaryPaidCount={salaryPaidCount} />;
       case "assets":
         return <AssetsSection users={users} />;
       case "letters":
-        return <LettersSection users={users} />;
+        return <LettersSection users={allUsers} />;
       case "feedback":
         return <FeedbackSection clients={clients} />;
       case "dailyReports":
@@ -223,6 +224,7 @@ export default function AdminDashboard() {
             handleCreateUser={handleCreateUser}
             showPw={showPw}
             setShowPw={setShowPw}
+            users={users}
           />
         );
       default:

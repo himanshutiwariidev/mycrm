@@ -162,7 +162,7 @@ exports.listProofs = async (req, res) => {
     if (!wanted.length) return res.status(400).json({ message: "Pass taskIds, contractIds or clientIds" });
 
     const filter = { $and: [{ $or: wanted }] };
-    if (req.user.role === "sales") {
+    if (req.user.role === "sales" || req.user.role === "bsm") {
       filter.$and.push({ clientId: { $in: await getOwnedClientIds(req.user) } });
     } else if (req.user.role === "user") {
       const [ownClients, ownTasks] = await Promise.all([

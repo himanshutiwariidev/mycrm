@@ -227,7 +227,8 @@ const ClientForm = ({ client, onSuccess, onCancel }) => {
         has("address", "city", "state", "country", "zipCode") ? "address" : null,
         has("notes") ? "notes" : null,
       ].filter(Boolean)));
-    } else if (isSalesUser) {
+    } else if (isSalesUser || userRole === "bsm") {
+      // A Branch Sales Manager's new client is theirs unless they pick a team member.
       setFormData((prev) => ({ ...prev, salesPerson: userId || "" }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -253,6 +254,9 @@ const ClientForm = ({ client, onSuccess, onCancel }) => {
         if (userRole === "admin" || userRole === "manager") {
           // Branch managers sell too — offer them as the sales person (the acting one first, as "me").
           const managers = await getUsersByRole("manager").then((r) => r.data || []).catch(() => []);
+          // Branch Sales Managers sell too.
+          const bsms = await getUsersByRole("bsm").then((r) => r.data || []).catch(() => []);
+          team = [...team, ...bsms.filter((m) => !team.some((u) => u._id === m._id)).map((m) => ({ ...m, name: `${m.name} (Branch Sales Manager)` }))];
           team = [...team, ...managers.filter((m) => !team.some((u) => u._id === m._id)).map((m) => ({ ...m, name: String(m._id) === String(userId) ? `${m.name} (me — branch manager)` : `${m.name} (Branch Manager)` }))];
           if (userRole === "manager" && userId) {
             const meIdx = team.findIndex((u) => String(u._id) === String(userId));
@@ -260,6 +264,8 @@ const ClientForm = ({ client, onSuccess, onCancel }) => {
             else if (meIdx < 0) team = [{ _id: userId, name: `${userName || "Me"} (me — branch manager)` }, ...team];
           }
         }
+        // A Branch Sales Manager gets themself + their own team from the server.
+        if (userRole === "bsm") team = team.map((u) => (String(u._id) === String(userId) ? { ...u, name: `${u.name} (me)` } : u));
         const users = userRole === "admin" && userId && !team.some((u) => u._id === userId)
           ? [{ _id: userId, name: `${userName || "Me"} (me — super admin)` }, ...team]
           : team;

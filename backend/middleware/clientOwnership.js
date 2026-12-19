@@ -2,6 +2,7 @@ const Client = require("../models/Client");
 const Contract = require("../models/Contract");
 const PaymentReminder = require("../models/PaymentReminder");
 const User = require("../models/User");
+const { isBsm, teamSellerIds } = require("../utils/team");
 
 
 const TEAM_WIDE_ROLES = ["salesmanager", "manager"];
@@ -19,6 +20,8 @@ function privateOwnerIds() {
 /** Mongo filter on Client for what this user may see, or null when unrestricted (admin). */
 async function ownerFilter(user) {
   if (isTeamWide(user)) return { salesPerson: { $nin: await privateOwnerIds() } };
+  // Branch Sales Manager: their own clients plus their sales people's.
+  if (isBsm(user)) return { salesPerson: { $in: await teamSellerIds(user.id) } };
   // A team member (role "user") sees only the clients a super admin assigned
   // to them for work — including the super admin's own clients, so the
   // deliverables they were given stay visible. Nothing beyond their assignment.

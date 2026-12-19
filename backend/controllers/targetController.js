@@ -5,10 +5,12 @@ const Client = require("../models/Client");
 const Contract = require("../models/Contract");
 const Meeting = require("../models/Meeting");
 const { collectedOf, round2 } = require("../utils/paymentTaxes");
+const { isBsm, teamMembers, inTeam } = require("../utils/team");
 
 // Who can carry a ₹ sales target: sales people and the sales manager (who sells too).
 // Branch managers (formerly sales managers) sell too — they get a ₹ target like the sales people.
-const SALES_TARGET_ROLES = ["sales", "manager", "salesmanager"];
+// Branch Sales Managers sell too.
+const SALES_TARGET_ROLES = ["sales", "manager", "salesmanager", "bsm"];
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const rangeOf = (period) => {
@@ -71,11 +73,17 @@ async function buildRows(period, salesUsers, telecallers) {
 exports.listTargets = async (req, res) => {
   try {
     const period = PERIOD_RE.test(req.query.period || "") ? req.query.period : thisMonth();
+    // Branch Sales Manager: only their own team (their own target is set by the branch manager).
+    if (isBsm(req.user)) {
+      const [salesUsers, telecallers] = await Promise.all([teamMembers(req.user.id, "sales"), teamMembers(req.user.id, "telecaller")]);
+      return res.json({ period, ...(await buildRows(period, salesUsers, telecallers)) });
+    }
     const [salesUsers, telecallers] = await Promise.all([
       // Sales managers sell too — they get a ₹ target like the sales people (listed first).
-      User.find({ role: { $in: SALES_TARGET_ROLES } }).select("name email role isActive").lean()
+      // Deactivated people (old employees) get no targets and aren't listed.
+      User.find({ role: { $in: SALES_TARGET_ROLES }, isActive: { $ne: false } }).select("name email role isActive").lean()
         .then((rows) => rows.sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role !== "sales" ? -1 : 1))),
-      User.find({ role: "telecaller" }).select("name email isActive").sort({ name: 1 }).lean(),
+      User.find({ role: "telecaller", isActive: { $ne: false } }).select("name email isActive").sort({ name: 1 }).lean(),
     ]);
     return res.json({ period, ...(await buildRows(period, salesUsers, telecallers)) });
   } catch (error) {
@@ -113,7 +121,11 @@ exports.setTarget = async (req, res) => {
     if (!mongoose.isValidObjectId(userId)) return res.status(400).json({ message: "Choose the person" });
     if (!["sales", "meetings"].includes(kind)) return res.status(400).json({ message: "Unknown target type" });
     if (!PERIOD_RE.test(period || "")) return res.status(400).json({ message: "Choose the month" });
-    const user = await User.findById(userId).select("role name").lean();
+    const user = await User.findById(userId).select("role name isActive").lean();
+    if (user?.isActive === false) return res.status(400).json({ message: `${user.name}'s ID is deactivated` });
+    if (isBsm(req.user) && (String(userId) === String(req.user.id) || !(await inTeam(req.user.id, userId)))) {
+      return res.status(403).json({ message: "You can set targets only for your own team" });
+    }
     const allowed = kind === "sales" ? SALES_TARGET_ROLES : ["telecaller"];
     if (!user || !allowed.includes(user.role)) {
       return res.status(400).json({ message: kind === "sales" ? "Sales targets are for sales people" : "Meeting targets are for telecallers" });

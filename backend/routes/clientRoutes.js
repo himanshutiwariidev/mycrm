@@ -25,7 +25,7 @@ router.get("/monthly-payments", authMiddleware, requireSuperAdmin, clientControl
 router.get("/activity/all", authMiddleware, requireSuperAdmin, clientController.getAllActivity);
 // Sales person: their own book. Sales manager / admin: ?salesPerson=<id>, or the whole team.
 router.get("/sales-dashboard", authMiddleware, requireRole("sales", "salesmanager", "admin"), salesDashboardController.getSalesDashboard);
-router.get("/sales-team", authMiddleware, requireRole("salesmanager", "admin"), salesDashboardController.getSalesTeam);
+router.get("/sales-team", authMiddleware, requireRole("salesmanager", "admin", "bsm"), salesDashboardController.getSalesTeam);
 
 // Client Portal (role: "client") - must come before "/:id"
 router.get("/my-project", authMiddleware, requireRole("client"), clientController.getMyProject);

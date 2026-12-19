@@ -8,6 +8,7 @@ const HOME_BY_ROLE = {
   manager: "/manager",
   hr: "/hr",
   sales: "/sales",
+  bsm: "/sales",
   telecaller: "/telecaller",
   client: "/client/dashboard",
 };

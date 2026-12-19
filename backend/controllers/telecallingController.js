@@ -10,6 +10,21 @@ const User = require("../models/User");
 const ClientVisit = require("../models/ClientVisit");
 const { logActivity } = require("../utils/activityLogger");
 const { hiddenClientIds } = require("../middleware/clientOwnership");
+const { isBsm, teamSellerIds, teamTelecallerIds, inTeam } = require("../utils/team");
+
+/** Branch Sales Manager: ids of their telecallers and sellers (themself + sales people); null for others. */
+async function bsmTeam(user) {
+  if (!isBsm(user)) return null;
+  const [telecallers, sellers] = await Promise.all([teamTelecallerIds(user.id), teamSellerIds(user.id)]);
+  return { telecallers, sellers };
+}
+/** Client meetings that belong to a BSM's team: booked by their telecallers or going to their sellers. */
+const teamMeetingFilter = (team) => ({ $or: [{ createdBy: { $in: team.telecallers } }, { salesPerson: { $in: team.sellers } }] });
+/** `filter.telecaller` for a BSM: the one asked for if it's theirs, else all their telecallers. */
+function teamTelecallerFilter(team, requested) {
+  if (isId(requested) && team.telecallers.some((t) => String(t) === String(requested))) return new mongoose.Types.ObjectId(String(requested));
+  return { $in: team.telecallers };
+}
 
 /**
  * Sales manager / branch manager: nothing about the clients a super admin handles personally.
@@ -140,7 +155,9 @@ exports.upcomingFollowUps = async (req, res) => {
 exports.listLeads = async (req, res) => {
   try {
     const filter = { ...(await hideFromSalesManager(req.user)) };
+    const team = await bsmTeam(req.user);
     if (req.user.role === "telecaller") filter.telecaller = req.user.id;
+    else if (team) filter.telecaller = teamTelecallerFilter(team, req.query.telecaller);
     else if (isId(req.query.telecaller)) filter.telecaller = req.query.telecaller;
 
     const base = { ...filter };
@@ -482,7 +499,9 @@ exports.listCalls = async (req, res) => {
     // Sales manager: not the calls to leads of a super admin's own clients.
     const hiddenLeads = await hideFromSalesManager(req.user);
     if (hiddenLeads.clientId) filter.lead = { $nin: await TeleLead.distinct("_id", { clientId: { $in: hiddenLeads.clientId.$nin } }) };
+    const team = await bsmTeam(req.user);
     if (req.user.role === "telecaller") filter.telecaller = req.user.id;
+    else if (team) filter.telecaller = teamTelecallerFilter(team, req.query.telecaller);
     else if (isId(req.query.telecaller)) filter.telecaller = req.query.telecaller;
     if (CALL_OUTCOMES[req.query.outcome]) filter.outcome = req.query.outcome;
     if (isId(req.query.lead)) filter.lead = req.query.lead;
@@ -689,8 +708,13 @@ exports.assignedMeetings = async (req, res) => {
  */
 exports.adminMeetings = async (req, res) => {
   try {
-    const hidden = await hideFromSalesManager(req.user);
-    const filter = { kind: "client", ...meetingScopeFilter(req.query.scope), ...hidden };
+    const team = await bsmTeam(req.user);
+    // Branch Sales Manager: only their team's meetings.
+    const hidden = team ? { $and: [teamMeetingFilter(team)] } : await hideFromSalesManager(req.user);
+    const scoped = meetingScopeFilter(req.query.scope);
+    const filter = { kind: "client", ...(hidden.$and ? { $and: [...hidden.$and] } : hidden) };
+    if (scoped.$or) (filter.$and = filter.$and || []).push({ $or: scoped.$or });
+    else Object.assign(filter, scoped);
     if (["scheduled", "completed", "no-show", "cancelled"].includes(req.query.status)) filter.status = req.query.status;
     if (req.query.salesPerson === "unassigned") filter.salesPerson = null;
     else if (isId(req.query.salesPerson)) filter.salesPerson = req.query.salesPerson;
@@ -721,8 +745,10 @@ exports.updateMeetingStatus = async (req, res) => {
     // Admin / branch manager / sales manager: any meeting, assigned or not.
     // Telecaller: only the meetings they booked, and only to reschedule them.
     const isTelecaller = req.user.role === "telecaller";
+    const team = await bsmTeam(req.user);
     const scope = ["admin", "salesmanager", "manager"].includes(req.user.role) ? {}
-      : isTelecaller ? { createdBy: req.user.id } : { salesPerson: req.user.id };
+      : team ? teamMeetingFilter(team)
+        : isTelecaller ? { createdBy: req.user.id } : { salesPerson: req.user.id };
     const meeting = await Meeting.findOne({ _id: req.params.id, kind: "client", ...scope, ...(await hideFromSalesManager(req.user)) });
     if (!meeting) return fail(res, 404, "Meeting not found");
 
@@ -789,11 +815,14 @@ exports.updateMeetingStatus = async (req, res) => {
 exports.assignMeeting = async (req, res) => {
   try {
     if (!isId(req.params.id)) return fail(res, 404, "Meeting not found");
-    const meeting = await Meeting.findOne({ _id: req.params.id, kind: "client", ...(await hideFromSalesManager(req.user)) });
+    const team = await bsmTeam(req.user);
+    const meeting = await Meeting.findOne({ _id: req.params.id, kind: "client", ...(team ? teamMeetingFilter(team) : await hideFromSalesManager(req.user)) });
     if (!meeting) return fail(res, 404, "Meeting not found");
     if (meeting.status !== "scheduled") return fail(res, 400, "Only an upcoming meeting can be assigned");
     if (!isId(req.body.salesPersonId)) return fail(res, 400, "Choose a sales person");
-    const salesUser = await User.findOne({ _id: req.body.salesPersonId, role: "sales", isActive: { $ne: false } }).select("name").lean();
+    // Branch Sales Manager: only to themself or one of their own sales people.
+    if (team && !team.sellers.some((s) => String(s) === String(req.body.salesPersonId))) return fail(res, 400, "Choose someone from your team");
+    const salesUser = await User.findOne({ _id: req.body.salesPersonId, role: { $in: ["sales", "bsm"] }, isActive: { $ne: false } }).select("name").lean();
     if (!salesUser) return fail(res, 400, "That sales person isn't available");
     if (String(meeting.salesPerson || "") === String(salesUser._id)) return fail(res, 400, `Already assigned to ${salesUser.name}`);
 
@@ -802,6 +831,9 @@ exports.assignMeeting = async (req, res) => {
       ? await User.findById(client.salesPerson).select("name role").lean()
       : null;
     const moveClient = req.body.moveClient === true || req.body.moveClient === "true";
+    if (team && owner && !team.sellers.some((s) => String(s) === String(owner._id))) {
+      return fail(res, 403, `${client.companyName || client.clientName} is ${owner.name}'s client (another team) — ask the branch manager`);
+    }
     if (owner && !moveClient) {
       return res.status(409).json({
         message: `${client.companyName || client.clientName} is ${owner.name}'s client`,
@@ -848,8 +880,9 @@ exports.createOwnMeeting = async (req, res) => {
 
     // Who goes: a sales person always themselves; the sales manager themselves or any active sales person.
     let goer = { _id: req.user.id, name: myName };
-    if (["salesmanager", "manager"].includes(req.user.role) && req.body.salesPersonId && String(req.body.salesPersonId) !== String(req.user.id)) {
+    if (["salesmanager", "manager", "bsm"].includes(req.user.role) && req.body.salesPersonId && String(req.body.salesPersonId) !== String(req.user.id)) {
       if (!isId(req.body.salesPersonId)) return fail(res, 400, "Choose who goes to the meeting");
+      if (isBsm(req.user) && !(await inTeam(req.user.id, req.body.salesPersonId, ["sales"]))) return fail(res, 400, "Choose someone from your team");
       const sp = await User.findOne({ _id: req.body.salesPersonId, role: "sales", isActive: { $ne: false } }).select("name").lean();
       if (!sp) return fail(res, 400, "That sales person isn't available");
       goer = sp;
@@ -946,7 +979,11 @@ exports.createOwnMeeting = async (req, res) => {
 /** GET /api/telecalling/sales-people — who a meeting can be assigned to. */
 exports.salesPeople = async (req, res) => {
   try {
-    const users = await User.find({ role: "sales", isActive: { $ne: false } }).select("name email").sort({ name: 1 }).lean();
+    const team = await bsmTeam(req.user);
+    const users = team
+      ? await User.find({ _id: { $in: team.sellers }, isActive: { $ne: false } }).select("name email role").lean()
+        .then((rows) => rows.sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === "bsm" ? -1 : 1)))
+      : await User.find({ role: { $in: ["sales", "bsm"] }, isActive: { $ne: false } }).select("name email role").sort({ name: 1 }).lean();
     return res.json({ salesPeople: users });
   } catch (error) {
     console.error("salesPeople:", error);
@@ -962,8 +999,11 @@ exports.salesPeople = async (req, res) => {
 exports.adminOverview = async (req, res) => {
   try {
     const { from, to } = parseRange(req.query);
-    const match = isId(req.query.telecaller) ? { telecaller: new mongoose.Types.ObjectId(req.query.telecaller) } : {};
-    const telecallers = await User.find({ role: "telecaller" }).select("name email isActive").sort({ name: 1 }).lean();
+    const team = await bsmTeam(req.user);
+    // Branch Sales Manager: only their own telecallers.
+    const match = team ? { telecaller: teamTelecallerFilter(team, req.query.telecaller) }
+      : isId(req.query.telecaller) ? { telecaller: new mongoose.Types.ObjectId(req.query.telecaller) } : {};
+    const telecallers = await User.find({ role: "telecaller", isActive: { $ne: false }, ...(team ? { _id: { $in: team.telecallers } } : {}) }).select("name email isActive").sort({ name: 1 }).lean();
     // Sales manager: the recent-calls list leaves out a super admin's own clients.
     const hiddenLeads = await hideFromSalesManager(req.user);
     const hiddenCalls = hiddenLeads.clientId ? { lead: { $nin: await TeleLead.distinct("_id", { clientId: { $in: hiddenLeads.clientId.$nin } }) } } : {};
@@ -1003,13 +1043,13 @@ exports.adminOverview = async (req, res) => {
     followUpRows.forEach((f) => { const row = rows.get(String(f._id)); if (row) row.followUpsDue = f.n; });
 
     const convertedByTelecaller = await Meeting.aggregate([
-      { $match: { kind: "client", source: { $ne: "sales" }, status: "completed", outcome: "converted", createdAt: { $gte: from, $lte: to } } },
+      { $match: { kind: "client", source: { $ne: "sales" }, status: "completed", outcome: "converted", createdAt: { $gte: from, $lte: to }, ...(match.telecaller ? { createdBy: match.telecaller } : {}) } },
       { $group: { _id: "$createdBy", n: { $sum: 1 } } },
     ]);
     convertedByTelecaller.forEach((c) => { const row = rows.get(String(c._id)); if (row) row.converted = c.n; });
 
     const leaderboard = [...rows.values()]
-      .filter((r) => !match.telecaller || String(r.telecaller._id) === String(match.telecaller))
+      .filter((r) => !match.telecaller || match.telecaller.$in || String(r.telecaller._id) === String(match.telecaller))
       .map((r) => ({
         ...r,
         connectRate: r.calls ? Math.round((r.connected / r.calls) * 100) : 0,

@@ -6,8 +6,11 @@ const UserSchema= new mongoose.Schema(
         name:{type:String,required:[true, "Name is required"],trim:true},
         email:{type:String,required:true,unique:true,lowercase:true,trim:true,match:[/^\S+@\S+\.\S+$/, "Invalid email format"]},
         password:{type:String,required:true,minlength:6,select:false},
-        role:{type:String,enum:["admin","user","hr","sales","client","manager","telecaller","salesmanager"],default:"user"},
+        role:{type:String,enum:["admin","user","hr","sales","client","manager","telecaller","salesmanager","bsm"],default:"user"},
         clientId:{type:mongoose.Schema.Types.ObjectId,ref:"Client"},
+        // Sales people and telecallers: the Branch Sales Manager ("bsm") whose
+        // team they're in (see utils/team.js). Empty = no team.
+        reportsTo:{type:mongoose.Schema.Types.ObjectId,ref:"User",default:null},
         isActive:{type:Boolean,default:true},
         photo:{type:String,trim:true},
         empCode:{type:String,trim:true},
