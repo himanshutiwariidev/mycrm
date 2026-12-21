@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ChevronDown, ChevronRight, Inbox } from "lucide-react";
 import { T } from "./shared";
 import { fmtINR, fmtShortDate } from "./dashboardFormat";
-import ClientPaymentsReport from "./ClientPaymentsReport";
+import { useNavigate } from "react-router-dom";
 
 // The detailed lists behind the Super Admin Dashboard's "View All" links —
 // the same tables the dashboard always had, just moved off the main grid so
@@ -270,10 +270,12 @@ const DETAIL_TABS = [
   { id: "balance", label: "Balance Due" },
   { id: "services", label: "Service Wise Cases" },
   { id: "caseRevenue", label: "Revenue: Renewal / New" },
-  { id: "payments", label: "Client Payments" },
+  // Opens its own full page instead of a table below the tabs.
+  { id: "payments", label: "Client Payments", to: "/admin/client-payments" },
 ];
 
 export default function DashboardDetails({ stats, tab, onTabChange }) {
+  const navigate = useNavigate();
   return (
     <div className="sad-card" style={{ marginTop: 18 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 16, borderBottom: `1px solid ${T.border}` }} role="tablist">
@@ -285,7 +287,7 @@ export default function DashboardDetails({ stats, tab, onTabChange }) {
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => onTabChange(t.id)}
+              onClick={() => (t.to ? navigate(t.to) : onTabChange(t.id))}
               style={{
                 border: "none", background: "transparent", cursor: "pointer", fontFamily: "inherit", fontSize: 13.5, fontWeight: 600,
                 padding: "10px 12px", marginBottom: -1, color: active ? "#2563eb" : T.textSecondary,
@@ -301,7 +303,6 @@ export default function DashboardDetails({ stats, tab, onTabChange }) {
       {tab === "balance" && <BalanceDueTable stats={stats} />}
       {tab === "services" && <ServiceWiseCases stats={stats} />}
       {tab === "caseRevenue" && <RevenueByCaseType stats={stats} />}
-      {tab === "payments" && <ClientPaymentsReport />}
     </div>
   );
 }

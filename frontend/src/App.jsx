@@ -5,6 +5,7 @@ import Login from "./pages/Login";
 import AdminRecovery from "./pages/AdminRecovery";
 import AdminDashboard from "./pages/AdminDashboard";
 import UserDashboard from "./pages/UserDashboard";
+import ClientPaymentsPage from "./pages/ClientPaymentsPage";
 import ClientDetailPage from "./pages/ClientDetailPage";
 import HrDashboard from "./pages/HrDashboard";
 import ManagerDashboard from "./pages/ManagerDashboard";
@@ -34,8 +35,8 @@ function App() {
 
         <Route path="/" element={<Login />} />
 
-        {/* Hidden admin credential-recovery page — deliberately not linked
-            from Login or any nav. Unauthenticated by design: this is the
+        {/* Hidden admin credential-recovery page — not linked from Login; the
+            super admin's top bar has a "Reset Password" button to it. Unauthenticated by design: this is the
             entry point used precisely when there's no valid admin session. */}
         <Route path="/system/admin-recovery" element={<AdminRecovery />} />
         {/* Public client feedback page (link shared in the client's WhatsApp group) — no login */}
@@ -73,6 +74,15 @@ function App() {
           element={
             <ProtectedRoute role="admin">
               <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/client-payments"
+          element={
+            <ProtectedRoute role="admin">
+              <ClientPaymentsPage />
             </ProtectedRoute>
           }
         />

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { CheckCircle2, AlertCircle, X, Menu } from "lucide-react";
+import { Link } from "react-router-dom";
+import { CheckCircle2, AlertCircle, X, Menu, KeyRound } from "lucide-react";
 import logo from "../assets/logo.png";
 import DashboardSection from "./sections/DashboardSection";
 import HrOverviewSection from "./sections/HrOverviewSection";
@@ -310,6 +311,13 @@ export default function AdminDashboard() {
               <h1 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 17, color: T.textPrimary, lineHeight: 1 }}>{currentLabel}</h1>
               <p style={{ fontSize: 11.5, color: T.textMuted, marginTop: 3 }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
             </div>
+            {/* Super admin only: their own login email/password, changed through the OTP recovery page. */}
+            {localStorage.getItem("role") === "admin" && (
+              <Link to="/system/admin-recovery" title="Reset your password" aria-label="Reset your password" data-reset-password
+                style={{ display: "inline-flex", alignItems: "center", gap: 7, marginLeft: "auto", marginRight: 12, padding: "8px 14px", borderRadius: 10, border: `1.5px solid ${T.brandMid}`, background: T.brandLight, color: "#c2410c", fontSize: 12.5, fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap", flexShrink: 0 }}>
+                <KeyRound size={15} strokeWidth={2} /> <span className="m-hide">Reset Password</span>
+              </Link>
+            )}
             <TopbarProfileButton roleLabel={ROLE_LABELS[localStorage.getItem("role")] || "Super Admin"} />
           </header>
 

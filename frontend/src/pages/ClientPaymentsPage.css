@@ -1,0 +1,48 @@
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+
+/* Full-page Client Payments report (super admin) */
+.cpp-page { min-height: 100vh; background: #f5f6fa; font-family: 'Inter', sans-serif; color: #64748b; }
+
+.cpp-header {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px;
+  padding: 14px 32px; background: #fff; border-bottom: 1px solid #e8eaf0;
+}
+.cpp-back {
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border: 1.5px solid #e2e6ef; border-radius: 10px;
+  color: #475569; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.cpp-back:hover { background: #fff4e6; border-color: #fed7aa; color: #c2410c; }
+.cpp-title { flex: 1; min-width: 180px; }
+.cpp-title h1 { margin: 0; font-family: 'Syne', sans-serif; font-size: 19px; font-weight: 700; color: #0f172a; line-height: 1.2; }
+.cpp-title p { margin: 3px 0 0; font-size: 12.5px; }
+
+.cpp-main { padding: 24px 32px 48px; }
+.cpp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.cpp-stat { display: flex; align-items: center; gap: 14px; padding: 18px; background: #fff; border: 1px solid #e8eaf0; border-radius: 16px; }
+.cpp-stat-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
+.cpp-stat-label { font-size: 12.5px; font-weight: 500; }
+.cpp-stat-value { margin-top: 2px; font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 700; color: #0f172a; }
+
+.cpp-card { padding: 18px; background: #fff; border: 1px solid #e8eaf0; border-radius: 16px; }
+.cpp-search { display: flex; align-items: center; gap: 9px; max-width: 380px; padding: 9px 13px; margin-bottom: 14px; background: #f8f9fc; border: 1.5px solid #e2e6ef; border-radius: 10px; }
+.cpp-search:focus-within { border-color: #f7931e; }
+.cpp-search input { flex: 1; min-width: 0; border: none; outline: none; background: none; font: inherit; font-size: 13.5px; color: #0f172a; }
+
+.cpp-table-wrap { overflow-x: auto; }
+.cpp-table { width: 100%; min-width: 700px; border-collapse: collapse; font-size: 13.5px; }
+.cpp-table th { padding: 10px; text-align: left; font-size: 12px; font-weight: 600; color: #94a3b8; border-bottom: 1px solid #e8eaf0; white-space: nowrap; }
+.cpp-table td { padding: 12px 10px; border-bottom: 1px solid #f0f1f6; }
+.cpp-table tbody tr:hover { background: #fffaf3; }
+.cpp-table .cpp-num { text-align: right; white-space: nowrap; }
+.cpp-table .cpp-amount { font-weight: 700; color: #16a34a; }
+.cpp-table tfoot td { border-bottom: none; font-weight: 700; color: #0f172a; }
+.cpp-name { font-weight: 600; color: #0f172a; text-decoration: none; }
+a.cpp-name:hover { color: #ea580c; text-decoration: underline; }
+.cpp-sub { margin-top: 2px; font-size: 12px; color: #94a3b8; }
+.cpp-empty { padding: 56px 12px; text-align: center; font-size: 13.5px; color: #94a3b8; }
+.cpp-error { color: #dc2626; }
+
+@media (max-width: 640px) {
+  .cpp-header { padding: 12px 14px; }
+  .cpp-main { padding: 16px 14px 32px; }
+}

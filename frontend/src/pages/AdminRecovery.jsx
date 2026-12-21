@@ -1,8 +1,9 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import API from "../services/api";
 
-// Hidden admin credential-recovery page — intentionally not linked from the
-// login screen or any nav. The recovery email is never editable here; it's
+// Admin credential-recovery page — not linked from the login screen; the
+// signed-in super admin reaches it from "Reset Password" in their top bar. The recovery email is never editable here; it's
 // fixed server-side (see backend/controllers/adminRecoveryController.js) and
 // only ever displayed for reference. Reachable directly at /system/admin-recovery.
 const RECOVERY_EMAIL = "sunny.rathore2012@gmail.com";
@@ -137,6 +138,8 @@ export default function AdminRecovery() {
         .ar-btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .ar-error { color: #f87171; font-size: 13px; margin-bottom: 14px; }
         .ar-info { color: #4ade80; font-size: 13px; margin-bottom: 14px; }
+        .ar-back { display: block; margin-top: 20px; text-align: center; font-size: 13px; color: #94a3b8; text-decoration: none; }
+        .ar-back:hover { color: #fdba74; }
         .ar-done { text-align: center; color: #4ade80; font-size: 15px; }
       `}</style>
 
@@ -213,6 +216,10 @@ export default function AdminRecovery() {
             <div className="ar-done">
               Admin credentials updated. You can now log in with the new email and password.
             </div>
+          )}
+
+          {localStorage.getItem("token") && localStorage.getItem("role") === "admin" && (
+            <Link to="/admin" className="ar-back">← Back to dashboard</Link>
           )}
         </div>
       </div>

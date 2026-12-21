@@ -559,33 +559,6 @@
   min-height: 0;
 }
 
-/* Client Payments as a detailed-reports tab */
-.sad-payments-summary--report {
-  flex-wrap: wrap;
-  font-size: 13px;
-  padding-bottom: 10px;
-}
-
-.sad-payments-list--report {
-  max-height: 440px;
-}
-
-.sad-payments-list--report .sad-payments-row {
-  padding: 9px 4px;
-}
-
-.sad-payments-list--report .sad-payments-name {
-  font-size: 13.5px;
-}
-
-.sad-payments-list--report .sad-payments-meta {
-  font-size: 12px;
-}
-
-.sad-payments-list--report .sad-payments-amount {
-  font-size: 14px;
-}
-
 /* Recent activity (dashboard bottom row) */
 .sad-activity-row {
   display: flex;
