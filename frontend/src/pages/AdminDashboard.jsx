@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { CheckCircle2, AlertCircle, Shield, X, Menu } from "lucide-react";
+import { CheckCircle2, AlertCircle, X, Menu } from "lucide-react";
 import logo from "../assets/logo.png";
 import DashboardSection from "./sections/DashboardSection";
 import HrOverviewSection from "./sections/HrOverviewSection";
@@ -17,6 +17,7 @@ import AssetsSection from "./sections/AssetsSection";
 import LettersSection from "./sections/LettersSection";
 import DailyReportsSection from "./sections/DailyReportsSection";
 import EmployeeHome from "../components/EmployeeHome";
+import TopbarProfileButton from "../components/TopbarProfileButton";
 import MyDailyReport from "../components/MyDailyReport";
 import MailSettings from "../components/MailSettings";
 import RechargesSection from "./sections/RechargesSection";
@@ -309,15 +310,7 @@ export default function AdminDashboard() {
               <h1 style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 17, color: T.textPrimary, lineHeight: 1 }}>{currentLabel}</h1>
               <p style={{ fontSize: 11.5, color: T.textMuted, marginTop: 3 }}>{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ width: 36, height: 36, borderRadius: "50%", background: "linear-gradient(135deg, #f7931e, #e8590c)", display: "grid", placeItems: "center", boxShadow: "0 2px 10px rgba(247, 147, 30,.3)" }}>
-                <Shield size={15} color="#fff" strokeWidth={2} />
-              </div>
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 600, color: T.textPrimary, lineHeight: 1 }}>{localStorage.getItem("userName") || "Administrator"}</div>
-                <div style={{ fontSize: 11, color: T.textMuted, marginTop: 2 }}>{ROLE_LABELS[localStorage.getItem("role")] || "Super Admin"}</div>
-              </div>
-            </div>
+            <TopbarProfileButton roleLabel={ROLE_LABELS[localStorage.getItem("role")] || "Super Admin"} />
           </header>
 
           {/* The dashboard is sized to fit one screen (see DashboardSection.css,

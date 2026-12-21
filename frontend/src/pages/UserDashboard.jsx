@@ -21,6 +21,7 @@ import { formatDeliverableAmount } from "../config/deliverableUnits";
 import MonthFilter from "../components/MonthFilter";
 import { paletteColor } from "../utils/navColors";
 import EmployeeHome from "../components/EmployeeHome";
+import TopbarProfileButton from "../components/TopbarProfileButton";
 import MySalarySlips from "../components/MySalarySlips";
 import MyDailyReport from "../components/MyDailyReport";
 import { currentMonthKey, monthLabel, monthsForTasks, proofPeriod, taskMonthView } from "../utils/taskPeriods";
@@ -631,15 +632,7 @@ await API.patch(
             </div>
 
             {/* user avatar */}
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ width: 36, height: 36, borderRadius: "50%", background: "#f7931e", display: "grid", placeItems: "center", fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 13, color: "#fff" }}>
-                {userInitials}
-              </div>
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 600, color: T.textPrimary, lineHeight: 1 }}>{userName}</div>
-                <div style={{ fontSize: 11, color: T.textMuted, marginTop: 2 }}>Team Member</div>
-              </div>
-            </div>
+            <TopbarProfileButton roleLabel="Team Member" />
           </header>
 
           <main className="m-main" style={{ padding: "30px 36px 64px", flex: 1 }}>

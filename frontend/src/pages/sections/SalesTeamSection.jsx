@@ -1,31 +1,30 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Users, IndianRupee, Wallet, CalendarCheck, MapPin, RefreshCw, UserPlus, ArrowLeft, TrendingUp, ChevronRight } from "lucide-react";
 import { getSalesTeam, getSalesDashboard } from "../../services/clientApi";
+import DateRangePicker, { computeRangeForPreset } from "../../components/DateRangePicker";
 import { SalesTeamTop } from "./SalesDashTop";
 
 const PERSON_COLORS = ["#f7931e", "#2563eb", "#16a34a", "#7c3aed", "#db2777", "#0891b2", "#d97706", "#dc2626"];
 import { T } from "./shared";
-import { fmtINR, Card, Segmented, Empty, th, td, linkBtn } from "./salesUi";
+import { fmtINR, Card, Empty, th, td, linkBtn } from "./salesUi";
 import SalesOverviewSection from "./SalesOverviewSection";
 import MyTargetCard from "../../components/MyTargetCard";
 import "../telecaller/telecaller.css";
 
-const PERIODS = [
-  { value: "month", label: "This month" },
-  { value: "last", label: "Last month" },
-  { value: "quarter", label: "Last 3 months" },
-  { value: "year", label: "This year" },
-];
+const PERIOD_LABELS = {
+  today: "Today",
+  yesterday: "Yesterday",
+  last7: "Last 7 Days",
+  last30: "Last 30 Days",
+  thisMonth: "This Month",
+  lastMonth: "Last Month",
+  thisYear: "This Year",
+};
 
-function periodRange(key) {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const end = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
-  if (key === "last") return { from: new Date(y, m - 1, 1), to: end(new Date(y, m, 0)) };
-  if (key === "quarter") return { from: new Date(y, m - 2, 1), to: end(new Date(y, m + 1, 0)) };
-  if (key === "year") return { from: new Date(y, 0, 1), to: end(new Date(y, 11, 31)) };
-  return { from: new Date(y, m, 1), to: end(new Date(y, m + 1, 0)) };
+function formatRangeShort(range) {
+  if (PERIOD_LABELS[range.presetKey]) return PERIOD_LABELS[range.presetKey];
+  const f = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return `${f(range.start)} – ${f(range.end)}`;
 }
 
 /**
@@ -34,7 +33,10 @@ function periodRange(key) {
  * person's own dashboard (the same one they see); "Whole team" opens all of it.
  */
 export default function SalesTeamSection({ onOpenMeetings }) {
-  const [period, setPeriod] = useState("month");
+  const [range, setRange] = useState(() => {
+    const r = computeRangeForPreset("thisMonth");
+    return { ...r, presetKey: "thisMonth", label: "This Month" };
+  });
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -52,15 +54,17 @@ export default function SalesTeamSection({ onOpenMeetings }) {
     setLoading(true);
     setError("");
     try {
-      const { from, to } = periodRange(period);
-      const { data: res } = await getSalesTeam({ from: from.toISOString(), to: to.toISOString() });
+      const { data: res } = await getSalesTeam({
+        from: new Date(range.start).toISOString(),
+        to: new Date(range.end).toISOString(),
+      });
       setData(res);
     } catch (err) {
       setError(err.response?.data?.message || "Couldn't load the sales team");
     } finally {
       setLoading(false);
     }
-  }, [period]);
+  }, [range.start, range.end]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -81,7 +85,8 @@ export default function SalesTeamSection({ onOpenMeetings }) {
     );
   }
 
-  const periodLabel = PERIODS.find((p) => p.value === period)?.label.toLowerCase();
+  const periodShort = formatRangeShort(range);
+  const periodLabel = PERIOD_LABELS[range.presetKey] ? PERIOD_LABELS[range.presetKey].toLowerCase() : periodShort;
 
   return (
     <div>
@@ -97,8 +102,8 @@ export default function SalesTeamSection({ onOpenMeetings }) {
             data={data}
             trend={trend}
             periodLabel={periodLabel}
-            periodShort={PERIODS.find((p) => p.value === period)?.label}
-            periodControl={<Segmented options={PERIODS} value={period} onChange={setPeriod} />}
+            periodShort={periodShort}
+            periodControl={<DateRangePicker value={range} onChange={setRange} />}
             onRefresh={load}
             loading={loading}
             onOpenMeetings={onOpenMeetings}
