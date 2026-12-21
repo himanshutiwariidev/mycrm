@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   BadgeCheck, Briefcase, Building2, CalendarDays, CreditCard, Download, Droplet,
   Eye, EyeOff, Fingerprint, Landmark, Mail, MapPin, Phone, PhoneCall, RotateCw,
@@ -201,22 +202,23 @@ export default function TopbarProfileButton({ roleLabel }) {
         </div>
       </button>
 
-      {open && (
-        <div
-          onClick={() => setOpen(false)}
-          data-profile-modal
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 1200,
-            background: "rgba(15, 23, 42, 0.56)",
-            backdropFilter: "blur(4px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 16,
-          }}
-        >
+      {open &&
+        createPortal(
+          <div
+            onClick={() => setOpen(false)}
+            data-profile-modal
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 1200,
+              background: "rgba(15, 23, 42, 0.56)",
+              backdropFilter: "blur(4px)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 16,
+            }}
+          >
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
@@ -449,10 +451,11 @@ export default function TopbarProfileButton({ roleLabel }) {
               .tpb-details { grid-template-columns: 1fr !important; }
             }
           `}</style>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {downloading && user && <IdCardDownloadDialog user={user} onClose={() => setDownloading(false)} />}
+      {downloading && user && createPortal(<IdCardDownloadDialog user={user} onClose={() => setDownloading(false)} />, document.body)}
     </>
   );
 }
